@@ -3,6 +3,9 @@ import {
   decorateIcons,
 } from '../../scripts/aem.js';
 import { fetchPlaceholders } from '../../scripts/placeholders.js';
+import {
+  addonSuggestions, applyResultAddons, loadAddons, renderAddons,
+} from './addons.js';
 
 const searchParams = new URLSearchParams(window.location.search);
 
@@ -170,14 +173,16 @@ function clearSearch(block) {
  * @param {boolean} [incomplete=false] Whether loading stopped before all rows arrived
  * @returns {void}
  */
-function renderResults(block, config, filteredData, complete = true, incomplete = false) {
+async function renderResults(block, config, filteredData, complete = true, incomplete = false) {
+  const augmented = await applyResultAddons(config.query || '', filteredData, config.addons, { config, block });
   clearSearchResults(block);
   const searchResults = block.querySelector('.search-results');
   const headingTag = searchResults.dataset.h;
 
-  if (filteredData.length) {
+  await renderAddons(config.query || '', searchResults, config.addons, { config, block, results: augmented });
+  if (augmented.length) {
     searchResults.classList.remove('no-results');
-    filteredData.forEach(({ document: result, matches }) => {
+    augmented.forEach(({ document: result, matches }) => {
       const li = renderResult(result, matches, headingTag);
       searchResults.append(li);
     });
@@ -211,6 +216,7 @@ function renderResults(block, config, filteredData, complete = true, incomplete 
  */
 function handleSearch(e, block, config) {
   const searchValue = e.target.value;
+  config.query = searchValue;
   config.requestId += 1;
   const { requestId } = config;
 
@@ -263,9 +269,9 @@ function startSearchWorker(block, config) {
   try {
     const worker = new Worker(new URL('./search-worker.js', import.meta.url), { type: 'module' });
     config.worker = worker;
-    worker.addEventListener('message', ({ data }) => {
+    worker.addEventListener('message', async ({ data }) => {
       if (data.type === 'results' && data.requestId === config.requestId) {
-        renderResults(block, config, data.results, data.complete, data.incomplete);
+        await renderResults(block, config, data.results, data.complete, data.incomplete);
       } else if (data.type === 'error') {
         // eslint-disable-next-line no-console
         console.error('Unable to build or query the search index.', data.message);
@@ -307,6 +313,27 @@ function searchInput(block, config) {
   const searchPlaceholder = config.placeholders.searchPlaceholder || 'Search...';
   input.placeholder = searchPlaceholder;
   input.setAttribute('aria-label', searchPlaceholder);
+  if (config.addons.some((addon) => addon.suggest)) {
+    const list = document.createElement('datalist');
+    list.id = `site-search-suggestions-${config.instanceId}`;
+    list.className = 'search-suggestions';
+    input.setAttribute('list', list.id);
+    input.addEventListener('input', async () => {
+      const query = input.value;
+      config.suggestionRequestId = (config.suggestionRequestId || 0) + 1;
+      const requestId = config.suggestionRequestId;
+      const values = query.length >= 2
+        ? await addonSuggestions(query, config.addons, { config, block })
+        : [];
+      if (requestId !== config.suggestionRequestId || query !== input.value) return;
+      list.replaceChildren(...values.map(({ suggestion }) => {
+        const option = document.createElement('option');
+        option.value = suggestion;
+        return option;
+      }));
+    });
+    block.append(list);
+  }
 
   input.addEventListener('focus', () => startSearchWorker(block, config));
   input.addEventListener('pointerdown', () => startSearchWorker(block, config));
@@ -363,15 +390,30 @@ export default async function decorate(block) {
   ));
   const sourceLink = sourceRow?.querySelector('a[href]');
   const source = sourceLink ? sourceLink.href : '/query-index.json';
+  const authoredConfig = {};
+  const isConfigRow = (row) => row.firstElementChild?.textContent.trim().toLowerCase()
+    === 'search configuration';
+  [...block.children].filter(isConfigRow).forEach((row) => {
+    row.querySelectorAll(':scope > div').forEach((cell) => {
+      const [key, value] = cell.children;
+      if (key && value) {
+        authoredConfig[key.textContent.trim().toLowerCase()] = value.textContent.trim();
+      }
+    });
+  });
   const placeholders = await fetchPlaceholders();
   const locale = document.documentElement.lang || 'en';
   const searchConfig = {
+    ...authoredConfig,
     source,
     locale,
     placeholders,
+    addons: [],
+    instanceId: Math.random().toString(36).slice(2),
     worker: null,
     requestId: 0,
   };
+  searchConfig.addons = await loadAddons(searchConfig);
   block.innerHTML = '';
   block.append(
     searchBox(block, searchConfig),

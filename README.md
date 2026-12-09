@@ -26,6 +26,16 @@ The regular `search` block from the AEM Block Collection template remains separa
 
 The query-index endpoint and fields are site configuration. Configure them in AEM Tools; this project does not use the retired `helix-query.yaml` configuration.
 
+### Optional add-ons
+
+The default block is unchanged. Add-ons are loaded only when a block contains a `Search Configuration` row with an `addons` value. Comma-separated add-ons are dynamically imported in authored order.
+
+- `pagefind`: opt-in whole-site Pagefind results. Configure `pagefind-bundle`, `pagefind-base`, `pagefind-limit`, and optionally `pagefind-origin`.
+- `fragments`: insert allowlisted authored blocks. Configure `fragment-slots` plus JSON `fragment-rules` with `{ terms, slot }` entries. Author fragment sources on the page with `data-search-fragment="slot"`. Raw HTML is not accepted.
+- Custom add-ons: place a module at `blocks/site-search/addons/<name>.js`. It may export `suggest`, `transformResults`, and/or `render` hooks. Failures are isolated from the primary fuzzy search.
+
+Add-on results and suggestions are de-duplicated, and Pagefind/fragment failures leave the primary search usable.
+
 ## Local development
 
 ```sh
