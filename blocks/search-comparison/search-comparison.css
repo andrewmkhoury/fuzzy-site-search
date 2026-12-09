@@ -1,0 +1,31 @@
+.search-comparison .search-comparison-query {
+  margin-bottom: 32px;
+}
+
+.search-comparison .search-comparison-query .search-box {
+  max-width: 100%;
+}
+
+.search-comparison .search-comparison-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+}
+
+.search-comparison .search-comparison-panel {
+  min-width: 0;
+}
+
+.search-comparison .search-comparison-heading {
+  margin: 0 0 16px;
+}
+
+.search-comparison .site-search .search-box[hidden] {
+  display: none;
+}
+
+@media (width >= 900px) {
+  .search-comparison .search-comparison-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

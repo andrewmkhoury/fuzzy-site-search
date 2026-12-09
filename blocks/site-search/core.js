@@ -1,5 +1,8 @@
 /* eslint-disable max-classes-per-file */
 
+import getStopWords from './stop-words.js';
+import createTokenizer from './tokenizer.js';
+
 /**
  * Calculate restricted Damerau-Levenshtein distance (adjacent transpositions
  * count as one edit). Distances above maxDistance are capped at maxDistance + 1.
@@ -22,7 +25,9 @@ function damerauLevenshtein(first, second, maxDistance = Infinity) {
 
   for (let i = 1; i <= first.length; i += 1) {
     const current = Array(second.length + 1).fill(cap);
-    if (i <= maxDistance) current[0] = i;
+    if (i <= maxDistance) {
+      current[0] = i;
+    }
     const start = Math.max(1, i - maxDistance);
     const end = Math.min(second.length, i + maxDistance);
     let rowMin = current[0];
@@ -46,54 +51,15 @@ function damerauLevenshtein(first, second, maxDistance = Infinity) {
       rowMin = Math.min(rowMin, current[j]);
     }
 
-    if (rowMin > maxDistance) return cap;
+    if (rowMin > maxDistance) {
+      return cap;
+    }
     previousPrevious = previous;
     previous = current;
   }
 
   return Math.min(previous[second.length], cap);
 }
-
-const getTokenizer = (locale, stopWords) => {
-  const segmenter = new Intl.Segmenter(locale, { granularity: 'word' });
-
-  /**
-   * Visit normalized word tokens without materializing intermediate arrays.
-   * @param {string} value Text to tokenize
-   * @param {(text: string, normalized: string) => void} visit Token callback
-   * @returns {void}
-   */
-  function forEachToken(value, visit) {
-    const text = String(value ?? '');
-    // Iterate once; spreading Segmenter results creates a large intermediate array.
-    // eslint-disable-next-line no-restricted-syntax
-    for (const segment of segmenter.segment(text)) {
-      if (segment.isWordLike) {
-        const word = segment.segment;
-        const normalized = word
-          .normalize('NFKD')
-          .replace(/\p{M}/gu, '')
-          .toLowerCase();
-        if (!stopWords.has(normalized)) visit(word, normalized);
-      }
-    }
-  }
-
-  /**
-   * Split text into searchable words while retaining their original spelling.
-   * @param {string} value Text to tokenize
-   * @returns {Array<{ text: string, normalized: string }>}
-   */
-  function tokenize(value) {
-    const tokens = [];
-    forEachToken(value, (text, normalized) => {
-      tokens.push({ text, normalized });
-    });
-    return tokens;
-  }
-
-  return { tokenize, forEachToken };
-};
 
 /**
  * @typedef {object} Token
@@ -113,9 +79,9 @@ const getTokenizer = (locale, stopWords) => {
  * @typedef {object} IndexConfig
  * @property {Array<Field>} fields List of fields to index
  * @property {string} locale Content locale for the index
- * @property {Set<string>} stopWords Locale stop words to omit from the index
  * @property {string[]} skipFields List of fields to skip
  * @property {string} [endpoint] Optional endpoint for fetching search data
+ * @property {Set<string>} [stopWords] Preloaded normalized stop words
  *
  * @typedef {object} FieldMatch
  * @property {Field} field
@@ -344,7 +310,6 @@ class FieldIndex {
         });
       }
     }
-
     return fieldMatches;
   }
 }
@@ -352,8 +317,7 @@ class FieldIndex {
 /**
  * An inverted index mapping terms to documents with fuzzy matching
  */
-// eslint-disable-next-line import/prefer-default-export -- Preserve the named SearchIndex API.
-export class SearchIndex {
+export default class SearchIndex {
   #documents = [];
 
   /**
@@ -371,11 +335,21 @@ export class SearchIndex {
     locale = 'en',
     stopWords = new Set(),
   } = {}) {
-    this.#tokenizer = getTokenizer(locale, stopWords);
+    this.#tokenizer = createTokenizer(locale, stopWords);
     this.#index = {};
     fields.forEach((field) => {
       this.#index[field.name] = new FieldIndex(field, this.#tokenizer);
     });
+  }
+
+  /**
+   * Create a search index after loading only the locale's stop-word list.
+   * @param {IndexConfig} [config] Initialization dependencies and search options
+   * @returns {Promise<SearchIndex>} Ready index
+   */
+  static async create(config = {}) {
+    const stopWords = await getStopWords(config.locale || 'en');
+    return new SearchIndex({ ...config, stopWords });
   }
 
   /**

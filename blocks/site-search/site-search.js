@@ -1,292 +1,388 @@
+import {
+  createOptimizedPicture,
+  decorateIcons,
+} from '../../scripts/aem.js';
+import { fetchPlaceholders } from '../../scripts/placeholders.js';
+
+const searchParams = new URLSearchParams(window.location.search);
+
 /**
- * Compare conventional BM25 results with BM25-ranked fuzzy results from
- * /query-index.json. Optional authored content is rendered as a search-tips callout.
+ * Choose the heading level for search results based on the preceding page content.
+ * @param {Element} el Search block element
+ * @returns {string} Heading element name
  */
-
-function collectNodes(block) {
-  const out = [];
-  block.querySelectorAll(':scope > div > div').forEach((cell) => {
-    if (cell.children.length) out.push(...cell.children);
-    // Preserve text-only authored cells as paragraphs in the tips callout.
-    else if (cell.textContent.trim()) {
-      const p = document.createElement('p');
-      p.append(...cell.childNodes);
-      out.push(p);
+function findNextHeading(el) {
+  let preceedingEl = el.parentElement.previousElement || el.parentElement.parentElement;
+  let h = 'H2';
+  while (preceedingEl) {
+    const lastHeading = [...preceedingEl.querySelectorAll('h1, h2, h3, h4, h5, h6')].pop();
+    if (lastHeading) {
+      const level = parseInt(lastHeading.nodeName[1], 10);
+      h = level < 6 ? `H${level + 1}` : 'H6';
+      preceedingEl = false;
+    } else {
+      preceedingEl = preceedingEl.previousElement || preceedingEl.parentElement;
     }
-  });
-  return out;
-}
-
-function el(tag, className, attrs = {}) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v));
-  return node;
-}
-
-const INDEX = '/query-index.json';
-const EXCERPT_WORDS = 30;
-let indexPromise;
-let fuzzyWorker;
-let fuzzyRequestId = 0;
-const fuzzyRequests = new Map();
-
-function loadIndex() {
-  if (!indexPromise) {
-    indexPromise = fetch(INDEX)
-      .then((res) => (res.ok ? res.json() : { data: [] }))
-      .then((json) => (json.data || []).filter((row) => row.path && row.robots !== 'noindex'))
-      .catch(() => []);
   }
-  return indexPromise;
+  return h;
 }
 
-const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const termsOf = (q) => q.toLowerCase().split(/\s+/).filter(Boolean);
-const termRe = (terms, flags) => new RegExp(`(^|[^\\p{L}\\p{N}])(${terms.map(escapeRe).join('|')})`, flags);
+/**
+ * Wrap matching text in mark elements without treating result text as HTML.
+ * @param {string[]} terms Text fragments to highlight
+ * @param {Element[]} elements Elements whose text should be highlighted
+ * @returns {void}
+ */
+function highlightTextElements(terms, elements) {
+  elements.forEach((element) => {
+    if (!element || !element.textContent) return;
 
-// BM25 over indexed main text (k1 1.2, b 0.75); title matches receive extra weight.
-const K1 = 1.2;
-const B = 0.75;
-const H1_WEIGHT = 7;
-
-function rank(rows, terms) {
-  const lengths = rows.map((row) => String(row.text || '').split(/\s+/).length);
-  const avg = lengths.reduce((a, b) => a + b, 0) / (lengths.length || 1);
-  return rows.map((row, i) => {
-    let score = 0;
-    const all = terms.every((t) => {
-      const re = termRe([t], 'giu');
-      const inTitle = (String(row.title || '').match(re) || []).length;
-      const inText = (String(row.text || '').match(re) || []).length;
-      const tf = inText + (H1_WEIGHT - 1) * inTitle;
-      score += (tf * (K1 + 1)) / (tf + K1 * (1 - B + (B * lengths[i]) / avg));
-      return inTitle + inText > 0;
+    const matches = [];
+    const { textContent } = element;
+    terms.forEach((term) => {
+      let start = 0;
+      let offset = textContent.toLowerCase().indexOf(term.toLowerCase(), start);
+      while (offset >= 0) {
+        matches.push({ offset, term: textContent.substring(offset, offset + term.length) });
+        start = offset + term.length;
+        offset = textContent.toLowerCase().indexOf(term.toLowerCase(), start);
+      }
     });
-    return all ? { row, score, i } : null;
-  }).filter(Boolean)
-    .sort((a, b) => b.score - a.score || a.i - b.i)
-    .map((r) => r.row);
-}
 
-function excerpt(text, terms) {
-  const words = String(text || '').split(/\s+/).filter(Boolean);
-  const re = termRe(terms, 'iu');
-  const hit = Math.max(0, words.findIndex((w) => re.test(w)));
-  const start = Math.max(0, Math.min(hit - 10, words.length - EXCERPT_WORDS));
-  const p = document.createElement('p');
-  p.className = 'site-search-result-excerpt';
-  words.slice(start, start + EXCERPT_WORDS).forEach((w, n) => {
-    if (n) p.append(' ');
-    if (re.test(w)) {
-      const mark = document.createElement('mark');
-      mark.textContent = w;
-      p.append(mark);
-    } else p.append(w);
+    if (!matches.length) {
+      return;
+    }
+
+    matches.sort((a, b) => a.offset - b.offset);
+    let currentIndex = 0;
+    const fragment = matches.reduce((acc, { offset, term }) => {
+      if (offset < currentIndex) return acc;
+      const textBefore = textContent.substring(currentIndex, offset);
+      if (textBefore) {
+        acc.appendChild(document.createTextNode(textBefore));
+      }
+      const markedTerm = document.createElement('mark');
+      markedTerm.textContent = term;
+      acc.appendChild(markedTerm);
+      currentIndex = offset + term.length;
+      return acc;
+    }, document.createDocumentFragment());
+    const textAfter = textContent.substring(currentIndex);
+    if (textAfter) {
+      fragment.appendChild(document.createTextNode(textAfter));
+    }
+    element.innerHTML = '';
+    element.appendChild(fragment);
   });
-  return p;
 }
 
-function resultItem(row, terms, index) {
+/**
+ * Render one search result and highlight its matched title and description tokens.
+ * @param {object} result Search document
+ * @param {Array<{field: string, text: string}>} matches Matches for this result
+ * @param {string} titleTag Heading element name for the result title
+ * @returns {HTMLLIElement} Rendered result item
+ */
+function renderResult(result, matches, titleTag) {
   const li = document.createElement('li');
-  li.className = 'site-search-result';
-  li.dataset.resultIndex = index;
-  const card = document.createElement('div');
-  card.className = 'site-search-result-card';
-  const content = document.createElement('div');
-  content.className = 'site-search-result-content';
-  const title = document.createElement('p');
-  title.className = 'site-search-result-title';
-  const link = document.createElement('a');
-  link.className = 'site-search-result-link';
-  link.href = row.path;
-  link.textContent = (row.title || row.path).trim();
-  title.append(link);
-  content.append(title, excerpt(row.text || row.description, terms));
-  card.append(content);
-  li.append(card);
+  const a = document.createElement('a');
+  a.href = result.path;
+  if (result.image) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'search-result-image';
+    const pic = createOptimizedPicture(result.image, '', false, [{ width: '375' }]);
+    wrapper.append(pic);
+    a.append(wrapper);
+  }
+  if (result.title) {
+    const title = document.createElement(titleTag);
+    title.className = 'search-result-title';
+    const link = document.createElement('a');
+    link.href = result.path;
+    link.textContent = result.title;
+    const titleMatches = matches
+      .filter((match) => match.field === 'title')
+      .map((match) => match.text);
+    highlightTextElements(titleMatches, [link]);
+    title.append(link);
+    a.append(title);
+  }
+  if (result.description) {
+    const description = document.createElement('p');
+    description.textContent = result.description;
+    const descriptionMatches = matches
+      .filter((match) => match.field === 'description')
+      .map((match) => match.text);
+    highlightTextElements(descriptionMatches, [description]);
+    a.append(description);
+  }
+  li.append(a);
   return li;
 }
 
-function startFuzzyWorker(rows) {
-  if (fuzzyWorker) return fuzzyWorker;
+/**
+ * Remove existing result items and the no-results state.
+ * @param {Element} block Search block element
+ * @returns {void}
+ */
+function clearSearchResults(block) {
+  const searchResults = block.querySelector('.search-results');
+  searchResults.innerHTML = '';
+  searchResults.classList.remove('no-results');
+}
+
+/**
+ * Render a localized message when the search service cannot answer the query.
+ * @param {Element} block Search block element
+ * @param {object} config Search block configuration
+ * @returns {void}
+ */
+function renderSearchError(block, config) {
+  clearSearchResults(block);
+  const searchResults = block.querySelector('.search-results');
+  const message = document.createElement('li');
+  message.textContent = config.placeholders.searchError || 'Search is unavailable. Please try again later.';
+  searchResults.classList.add('no-results');
+  searchResults.append(message);
+}
+
+/**
+ * Clear visible results and remove the query parameter from the page URL.
+ * @param {Element} block Search block element
+ * @returns {void}
+ */
+function clearSearch(block) {
+  clearSearchResults(block);
+  if (window.history.replaceState) {
+    const url = new URL(window.location.href);
+    searchParams.delete('q');
+    url.search = searchParams.toString();
+    window.history.replaceState({}, '', url.toString());
+  }
+}
+
+/**
+ * Render result data or the localized empty state.
+ * @param {Element} block Search block element
+ * @param {{placeholders: object}} config Search block configuration
+ * @param {Array<{document: object, matches: Array}>} filteredData Search results
+ * @param {boolean} [complete=true] Whether all source pages have been indexed
+ * @param {boolean} [incomplete=false] Whether loading stopped before all rows arrived
+ * @returns {void}
+ */
+function renderResults(block, config, filteredData, complete = true, incomplete = false) {
+  clearSearchResults(block);
+  const searchResults = block.querySelector('.search-results');
+  const headingTag = searchResults.dataset.h;
+
+  if (filteredData.length) {
+    searchResults.classList.remove('no-results');
+    filteredData.forEach(({ document: result, matches }) => {
+      const li = renderResult(result, matches, headingTag);
+      searchResults.append(li);
+    });
+    if (!complete || incomplete) {
+      const status = document.createElement('li');
+      status.textContent = incomplete
+        ? config.placeholders.searchIncomplete || 'Some results may be missing.'
+        : config.placeholders.searchLoadingMore || 'Loading more results…';
+      searchResults.append(status);
+    }
+  } else {
+    const noResultsMessage = document.createElement('li');
+    searchResults.classList.add('no-results');
+    if (incomplete) {
+      noResultsMessage.textContent = config.placeholders.searchLoadError || 'Could not load all search results.';
+    } else if (complete) {
+      noResultsMessage.textContent = config.placeholders.searchNoResults || 'No results found.';
+    } else {
+      noResultsMessage.textContent = config.placeholders.searchLoading || 'Searching…';
+    }
+    searchResults.append(noResultsMessage);
+  }
+}
+
+/**
+ * Queue a query in the search worker and ignore stale responses.
+ * @param {Event} e Input event
+ * @param {Element} block Search block element
+ * @param {object} config Search block configuration
+ * @returns {void}
+ */
+function handleSearch(e, block, config) {
+  const searchValue = e.target.value;
+  config.requestId += 1;
+  const { requestId } = config;
+
+  searchParams.set('q', searchValue);
+  if (window.history.replaceState) {
+    const url = new URL(window.location.href);
+    url.search = searchParams.toString();
+    window.history.replaceState({}, '', url.toString());
+  }
+
+  if (searchValue.length < 3) {
+    clearSearch(block);
+    return;
+  }
+
+  if (config.worker) {
+    config.worker.postMessage({ type: 'search', query: searchValue, requestId });
+  } else {
+    renderSearchError(block, config);
+  }
+}
+
+/**
+ * Create the accessible list that contains search results.
+ * @param {Element} block Search block element
+ * @returns {HTMLUListElement} Results container
+ */
+function searchResultsContainer(block) {
+  const results = document.createElement('ul');
+  results.className = 'search-results';
+  results.dataset.h = findNextHeading(block);
+
+  // add ARIA live region for screen reader announcements
+  results.setAttribute('role', 'status');
+  results.setAttribute('aria-live', 'polite');
+  results.setAttribute('aria-atomic', true);
+
+  return results;
+}
+
+/**
+ * Start loading and building the search index in a worker on first interaction.
+ * @param {Element} block Search block element
+ * @param {object} config Search block configuration
+ * @returns {void}
+ */
+function startSearchWorker(block, config) {
+  if (config.worker) return;
 
   try {
-    const worker = new Worker(new URL('./fuzzy-worker.js', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./search-worker.js', import.meta.url), { type: 'module' });
+    config.worker = worker;
     worker.addEventListener('message', ({ data }) => {
-      if (data.type !== 'results') return;
-      const resolve = fuzzyRequests.get(data.requestId);
-      if (resolve) {
-        fuzzyRequests.delete(data.requestId);
-        resolve(data.results || []);
+      if (data.type === 'results' && data.requestId === config.requestId) {
+        renderResults(block, config, data.results, data.complete, data.incomplete);
+      } else if (data.type === 'error') {
+        // eslint-disable-next-line no-console
+        console.error('Unable to build or query the search index.', data.message);
+        if (data.requestId === config.requestId) {
+          if (data.fatal) renderSearchError(block, config);
+          else renderResults(block, config, data.results || [], true, true);
+        }
       }
     });
-    worker.addEventListener('error', () => {
-      fuzzyRequests.forEach((resolve) => resolve([]));
-      fuzzyRequests.clear();
-      worker.terminate();
-      if (fuzzyWorker === worker) fuzzyWorker = null;
+    worker.addEventListener('error', (error) => {
+      // eslint-disable-next-line no-console
+      console.error('Search worker failed.', error);
+      config.worker = null;
+      if (config.requestId) renderSearchError(block, config);
     });
     worker.postMessage({
       type: 'init',
-      documents: rows,
-      locale: document.documentElement.lang || 'en',
+      source: config.source,
+      locale: config.locale,
     });
-    fuzzyWorker = worker;
-    return worker;
-  } catch {
-    // Keep the existing search available if workers are unsupported.
-    return null;
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error('Unable to start the search worker.', error);
+    config.worker = null;
   }
 }
 
-function searchFuzzy(rows, query) {
-  const worker = startFuzzyWorker(rows);
-  if (!worker) return Promise.resolve([]);
+/**
+ * Create the search input and connect its search and clear handlers.
+ * @param {Element} block Search block element
+ * @param {object} config Search block configuration
+ * @returns {HTMLInputElement} Search input
+ */
+function searchInput(block, config) {
+  const input = document.createElement('input');
+  input.setAttribute('type', 'search');
+  input.className = 'search-input';
 
-  fuzzyRequestId += 1;
-  const requestId = fuzzyRequestId;
-  return new Promise((resolve) => {
-    fuzzyRequests.set(requestId, resolve);
-    worker.postMessage({ type: 'search', query, requestId });
+  const searchPlaceholder = config.placeholders.searchPlaceholder || 'Search...';
+  input.placeholder = searchPlaceholder;
+  input.setAttribute('aria-label', searchPlaceholder);
+
+  input.addEventListener('focus', () => startSearchWorker(block, config));
+  input.addEventListener('pointerdown', () => startSearchWorker(block, config));
+  input.addEventListener('input', (e) => {
+    startSearchWorker(block, config);
+    handleSearch(e, block, config);
   });
-}
 
-function announce(text) {
-  const region = document.querySelector('.site-search-announcer [aria-live="polite"]');
-  if (region) region.textContent = text;
-}
-
-function resultSection(label, engine) {
-  const section = el('section', `site-search-result-set site-search-result-set--${engine}`);
-  const heading = el('h2', 'site-search-result-heading');
-  const title = el('span', 'site-search-result-label');
-  title.textContent = label;
-  const count = el('span', `site-search-result-count site-search-result-count--${engine}`);
-  heading.append(title, count);
-  const results = el('ul', `site-search-results site-search-results--${engine}`, {
-    'aria-label': `${label} results`,
+  input.addEventListener('keyup', (e) => {
+    if (e.code === 'Escape') {
+      clearSearch(block);
+    }
   });
-  section.append(heading, results);
-  return { section, results, count };
+
+  return input;
 }
 
-async function runSearch(ui, query) {
-  const summary = ui.querySelector('.site-search-summary');
-  const comparison = ui.querySelector('.site-search-comparison');
-  const currentResults = ui.querySelector('.site-search-results--current');
-  const fuzzyResultsList = ui.querySelector('.site-search-results--fuzzy');
-  const currentCount = ui.querySelector('.site-search-result-count--current');
-  const fuzzyCount = ui.querySelector('.site-search-result-count--fuzzy');
-  const q = query.trim();
-  ui.dataset.query = q;
-  if (!q) {
-    summary.replaceChildren();
-    currentResults.replaceChildren();
-    fuzzyResultsList.replaceChildren();
-    comparison.hidden = true;
-    return;
-  }
-  const terms = termsOf(q);
-  const indexedRows = await loadIndex();
-  const fuzzyPromise = searchFuzzy(indexedRows, q);
-  const exactRows = rank(indexedRows, terms);
-  const fuzzyRows = await fuzzyPromise;
-  if (ui.dataset.query !== q) return; // a newer query superseded this one
-  const div = document.createElement('div');
-  div.className = 'site-search-summary-text';
-  div.textContent = `Comparing search results for ${q}`;
-  summary.replaceChildren(div);
-  currentCount.textContent = `${exactRows.length} result${exactRows.length === 1 ? '' : 's'}`;
-  fuzzyCount.textContent = `${fuzzyRows.length} result${fuzzyRows.length === 1 ? '' : 's'}`;
-  currentResults.replaceChildren(...exactRows.map((row, i) => resultItem(row, terms, i)));
-  fuzzyResultsList.replaceChildren(...fuzzyRows.map(({ document: row, matchedTerms }, i) => (
-    resultItem(row, [...terms, ...matchedTerms], i)
-  )));
-  comparison.hidden = false;
-  announce(`Current search: ${currentCount.textContent}. Fuzzy search: ${fuzzyCount.textContent}. Query: ${q}`);
+/**
+ * Create the decorative search icon element.
+ * @returns {HTMLSpanElement} Search icon
+ */
+function searchIcon() {
+  const icon = document.createElement('span');
+  icon.classList.add('icon', 'icon-search');
+  return icon;
 }
 
-function buildUi() {
-  const ui = el('div', 'site-search-ui', { id: 'pagesearch' });
-  const box = el('search', 'site-search-box', { 'aria-label': 'Search this site' });
-  const label = el('label', 'site-search-sr', { for: 'site-search-input' });
-  label.textContent = 'Search this site';
-  const input = el('input', 'site-search-input', {
-    id: 'site-search-input',
-    type: 'search',
-    placeholder: 'Search',
-    autocomplete: 'off',
-    autocapitalize: 'none',
-    enterkeyhint: 'search',
-    'aria-describedby': 'site-search-hint',
-  });
-  const hint = el('span', 'site-search-sr', { id: 'site-search-hint' });
-  hint.textContent = 'Results will appear as you type';
-  const clear = el('button', 'site-search-clear', { type: 'button', 'data-suppressed': '' });
-  clear.textContent = 'Clear';
-  let timer;
-  const sync = () => {
-    const url = new URL(window.location.href);
-    if (input.value.trim()) url.searchParams.set('q', input.value.trim());
-    else url.searchParams.delete('q');
-    window.history.replaceState(window.history.state, '', url);
+/**
+ * Create the search input wrapper.
+ * @param {Element} block Search block element
+ * @param {object} config Search block configuration
+ * @returns {HTMLDivElement} Search box
+ */
+function searchBox(block, config) {
+  const box = document.createElement('div');
+  box.classList.add('search-box');
+  box.append(
+    searchIcon(),
+    searchInput(block, config),
+  );
+
+  return box;
+}
+
+/**
+ * Decorate the authored search block and initialize its search service.
+ * @param {Element} block Authored search block
+ * @returns {Promise<void>}
+ */
+export default async function decorate(block) {
+  const sourceRow = [...block.children].find((row) => (
+    row.firstElementChild?.textContent.trim().toLowerCase() !== 'search configuration'
+    && row.querySelector('a[href]')
+  ));
+  const sourceLink = sourceRow?.querySelector('a[href]');
+  const source = sourceLink ? sourceLink.href : '/query-index.json';
+  const placeholders = await fetchPlaceholders();
+  const locale = document.documentElement.lang || 'en';
+  const searchConfig = {
+    source,
+    locale,
+    placeholders,
+    worker: null,
+    requestId: 0,
   };
-  input.addEventListener('input', () => {
-    clear.toggleAttribute('data-suppressed', !input.value);
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      sync();
-      runSearch(ui, input.value);
-    }, 250);
-  });
-  clear.addEventListener('click', () => {
-    input.value = '';
-    clear.setAttribute('data-suppressed', '');
-    clearTimeout(timer);
-    sync();
-    runSearch(ui, '');
-    input.focus();
-  });
-  box.append(label, input, hint, clear);
-  const summary = el('div', 'site-search-summary');
-  const comparison = el('div', 'site-search-comparison', { hidden: '' });
-  const current = resultSection('Current search', 'current');
-  const fuzzy = resultSection('Fuzzy search', 'fuzzy');
-  comparison.append(current.section, fuzzy.section);
-  ui.append(box, summary, comparison);
-  return ui;
-}
+  block.innerHTML = '';
+  block.append(
+    searchBox(block, searchConfig),
+    searchResultsContainer(block),
+  );
 
-// Keep result-count announcements available to screen readers.
-function addAnnouncer() {
-  if (document.querySelector('.site-search-announcer')) return;
-  const wrap = el('div', 'site-search-announcer');
-  ['polite', 'polite', 'assertive', 'assertive'].forEach((live) => {
-    wrap.append(el('div', 'site-search-sr', {
-      role: 'status', 'aria-live': live, 'aria-atomic': 'true',
-    }));
-  });
-  document.body.append(wrap);
-}
+  if (searchParams.get('q')) {
+    const input = block.querySelector('input');
+    input.value = searchParams.get('q');
+    input.dispatchEvent(new Event('input'));
+  }
 
-export default function decorate(block) {
-  if (block.querySelector(':scope > .site-search-ui')) return;
-  const nodes = collectNodes(block);
-  const parts = [buildUi()];
-  if (nodes.length) {
-    const tips = el('aside', 'search-tips');
-    tips.append(...nodes);
-    parts.push(tips);
-  }
-  block.replaceChildren(...parts);
-  addAnnouncer();
-  const q = new URLSearchParams(window.location.search).get('q');
-  if (q && q.trim()) {
-    const ui = parts[0];
-    const input = ui.querySelector('.site-search-input');
-    input.value = q;
-    ui.querySelector('.site-search-clear').removeAttribute('data-suppressed');
-    runSearch(ui, q);
-  }
+  decorateIcons(block);
 }
