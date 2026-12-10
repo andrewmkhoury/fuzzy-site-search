@@ -28,13 +28,58 @@ The query-index endpoint and fields are site configuration. Configure them in AE
 
 ### Optional add-ons
 
-The default block is unchanged. Add-ons are loaded only when a block contains a `Search Configuration` row with an `addons` value. Comma-separated add-ons are dynamically imported in authored order.
+The default `site-search` block is unchanged and loads zero extra code when unconfigured. Add-ons are only imported when a `Site Search` block includes a `Search Configuration` (or key-value) row for `addons` with comma-separated add-on names:
 
-- `pagefind`: opt-in whole-site Pagefind results. Configure `pagefind-bundle`, `pagefind-base`, `pagefind-limit`, and optionally `pagefind-origin`.
-- `fragments`: insert allowlisted authored blocks. Configure `fragment-slots` plus JSON `fragment-rules` with `{ terms, slot }` entries. Author fragment sources on the page with `data-search-fragment="slot"`. Raw HTML is not accepted.
-- Custom add-ons: place a module at `blocks/site-search/addons/<name>.js`. It may export `suggest`, `transformResults`, and/or `render` hooks. Failures are isolated from the primary fuzzy search.
+| Key | Example Value |
+| --- | --- |
+| `addons` | `pagefind, fragments` |
 
-Add-on results and suggestions are de-duplicated, and Pagefind/fragment failures leave the primary search usable.
+#### 1. `pagefind` (whole-site search tier)
+
+Appends deduplicated Pagefind results after the fast fuzzy Web Worker results.
+
+1. Generate a static Pagefind bundle at `/pagefind/` (for example via `npx pagefind --site <built-site> --output-path pagefind` in CI or publish).
+2. Add the following rows to your `Site Search` block:
+
+| Key | Value | Notes |
+| --- | --- | --- |
+| `addons` | `pagefind` | Enables the add-on |
+| `pagefind-bundle` | `/pagefind/pagefind.js` | Optional; default `/pagefind/pagefind.js` |
+| `pagefind-base` | `/pagefind/` | Optional; default `/pagefind/` |
+| `pagefind-limit` | `10` | Optional; max Pagefind hits appended |
+| `pagefind-origin` | `local` | Optional; e.g. `https://example.com` for cross-origin links |
+
+#### 2. `fragments` (promoted / featured authored blocks)
+
+Clones allowlisted authored DOM fragments into the results container when the query matches configured terms (raw HTML strings are never accepted).
+
+1. Author a hidden or section element on the page with `data-search-fragment="promo"`.
+2. Add the allowlist and rules to your `Site Search` block:
+
+| Key | Value |
+| --- | --- |
+| `addons` | `fragments` |
+| `fragment-slots` | `promo` |
+| `fragment-rules` | `[{"terms":["pricing","plan"],"slot":"promo"}]` |
+
+#### 3. Custom add-ons
+
+Create `blocks/site-search/addons/<name>.js` and add `<name>` to `addons`. Any of these optional hooks may be exported:
+
+```js
+export default {
+  // Optional: return [{ suggestion, ... }]
+  async suggest(query, { config }) { return []; },
+
+  // Optional: filter, re-rank, or append results
+  async transformResults(query, results, { config }) { return results; },
+
+  // Optional: render custom UI into the results container
+  async render(query, container, { config }) {},
+};
+```
+
+Add-on failures are caught and logged so primary fuzzy search stays functional.
 
 ## Local development
 
