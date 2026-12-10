@@ -1,7 +1,7 @@
 let runtimePromise;
 
 async function pagefind(config) {
-  runtimePromise ||= import(/* @vite-ignore */ config['pagefind-bundle'] || '/pagefind/pagefind.js')
+  runtimePromise ||= import(config['pagefind-bundle'] || '/pagefind/pagefind.js')
     .then(async (module) => {
       const runtime = module.default || module;
       await runtime.options({ bundlePath: config['pagefind-base'] || '/pagefind/' });
