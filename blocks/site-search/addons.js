@@ -23,6 +23,7 @@ export async function addonSuggestions(query, addons = [], context = EMPTY) {
   const values = (await Promise.all(addons.map(async (addon) => {
     if (!addon.suggest) return [];
     try { return await addon.suggest(query, context); } catch (error) {
+      // eslint-disable-next-line no-console
       console.error(`Search add-on ${addon.name} failed during suggest.`, error);
       return [];
     }
@@ -39,6 +40,7 @@ export async function renderAddons(query, container, addons = [], context = EMPT
   await Promise.all(addons.map(async (addon) => {
     if (!addon.render) return;
     try { await addon.render(query, container, context); } catch (error) {
+      // eslint-disable-next-line no-console
       console.error(`Search add-on ${addon.name} failed during render.`, error);
     }
   }));
@@ -51,6 +53,7 @@ export async function applyResultAddons(query, results, addons = [], context = E
     try {
       return await addon.transformResults(query, next, context);
     } catch (error) {
+      // eslint-disable-next-line no-console
       console.error(`Search add-on ${addon.name} failed during transformResults.`, error);
       return next;
     }

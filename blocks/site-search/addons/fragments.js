@@ -13,6 +13,13 @@ export default {
     if (!source) return;
     const clone = source.cloneNode(true);
     clone.hidden = false;
-    container.prepend(clone);
+    if (clone.tagName === 'LI') {
+      container.prepend(clone);
+      return;
+    }
+    const item = document.createElement('li');
+    item.className = 'search-result search-fragment';
+    item.append(clone);
+    container.prepend(item);
   },
 };

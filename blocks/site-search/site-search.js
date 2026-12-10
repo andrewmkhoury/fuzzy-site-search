@@ -174,13 +174,18 @@ function clearSearch(block) {
  * @returns {void}
  */
 async function renderResults(block, config, filteredData, complete = true, incomplete = false) {
+  const { requestId } = config;
   const augmented = await applyResultAddons(config.query || '', filteredData, config.addons, { config, block });
+  if (requestId !== config.requestId) return;
+
   clearSearchResults(block);
   const searchResults = block.querySelector('.search-results');
   const headingTag = searchResults.dataset.h;
 
   await renderAddons(config.query || '', searchResults, config.addons, { config, block, results: augmented });
-  if (augmented.length) {
+  if (requestId !== config.requestId) return;
+
+  if (augmented.length || searchResults.children.length) {
     searchResults.classList.remove('no-results');
     augmented.forEach(({ document: result, matches }) => {
       const li = renderResult(result, matches, headingTag);
@@ -391,15 +396,19 @@ export default async function decorate(block) {
   const sourceLink = sourceRow?.querySelector('a[href]');
   const source = sourceLink ? sourceLink.href : '/query-index.json';
   const authoredConfig = {};
-  const isConfigRow = (row) => row.firstElementChild?.textContent.trim().toLowerCase()
-    === 'search configuration';
-  [...block.children].filter(isConfigRow).forEach((row) => {
-    row.querySelectorAll(':scope > div').forEach((cell) => {
-      const [key, value] = cell.children;
-      if (key && value) {
-        authoredConfig[key.textContent.trim().toLowerCase()] = value.textContent.trim();
-      }
-    });
+  [...block.children].forEach((row) => {
+    const cells = [...row.children];
+    const first = cells[0]?.textContent.trim().toLowerCase();
+    if (first === 'search configuration') {
+      cells.slice(1).forEach((cell) => {
+        const [key, value] = cell.children;
+        if (key && value) {
+          authoredConfig[key.textContent.trim().toLowerCase()] = value.textContent.trim();
+        }
+      });
+    } else if (cells.length === 2 && first && first !== 'source') {
+      authoredConfig[first] = cells[1].textContent.trim();
+    }
   });
   const placeholders = await fetchPlaceholders();
   const locale = document.documentElement.lang || 'en';
