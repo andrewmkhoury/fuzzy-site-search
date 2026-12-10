@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addonSuggestions, applyResultAddons, renderAddons } from '../blocks/site-search/addons.js';
+import { clusterPhrases } from '../blocks/site-search/addons/suggestions.js';
+import { prepareHtmlForPagefind } from '../scripts/pagefind-source.mjs';
 
 test('suggestions merge in plugin order and deduplicate case-insensitively', async () => {
   const addons = [
@@ -30,4 +32,21 @@ test('render hooks receive the final result context', async () => {
   await renderAddons('warranty', {}, [{ name: 'fragment', render: async (query, container, context) => { received = { query, container, context }; } }], { config: { feature: true } });
   assert.equal(received.query, 'warranty');
   assert.equal(received.context.config.feature, true);
+});
+
+test('clusterPhrases extracts multi-hit phrases and ignores stray entities', () => {
+  const clusters = clusterPhrases('nursing', [
+    { title: 'Registered Nurse - Critical Care Nursing | Hospital A', description: 'Apply for <mark>Nursing</mark>&#39;s Critical Care Nursing.' },
+    { title: 'Critical Care Nursing Certificate | Continuing Education', description: 'Advance your Critical Care Nursing skills.' },
+    { title: 'Acute & Critical Care Nursing Program', description: 'Full-time nursing track.' },
+  ]);
+  assert.equal(clusters[0].label, 'Critical Care Nursing');
+  assert.equal(clusters[0].hits.size, 3);
+});
+
+test('prepareHtmlForPagefind scopes to main and ignores cookie banners', () => {
+  const prepared = prepareHtmlForPagefind('<html><head><title>Nursing | Acme</title></head><body><div class="cookie-banner">Cookies</div><main id="main"><p>Content</p></main></body></html>', { titleSuffix: 'Acme' });
+  assert.match(prepared, /<main data-pagefind-body id="main">/);
+  assert.match(prepared, /<div data-pagefind-ignore class="cookie-banner">/);
+  assert.match(prepared, /<meta data-pagefind-meta="title" content="Nursing">/);
 });

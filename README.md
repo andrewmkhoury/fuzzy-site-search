@@ -38,7 +38,14 @@ The default `site-search` block is unchanged and loads zero extra code when unco
 
 Appends deduplicated Pagefind results after the fast fuzzy Web Worker results.
 
-1. Generate a static Pagefind bundle at `/pagefind/` (for example via `npx pagefind --site <built-site> --output-path pagefind` in CI or publish).
+1. Generate a static Pagefind bundle at `/pagefind/` using the included publish-time builder (or your own CI step):
+
+   ```sh
+   node scripts/pagefind-source.mjs --site https://www.example.com --output pagefind
+   ```
+
+   `scripts/pagefind-source.mjs` crawls `sitemap.xml`, scopes indexing to `<main data-pagefind-body>`, and ignores cookie/consent banners (`data-pagefind-ignore`).
+
 2. Add the following rows to your `Site Search` block:
 
 | Key | Value | Notes |
@@ -62,7 +69,22 @@ Clones allowlisted authored DOM fragments into the results container when the qu
 | `fragment-slots` | `promo` |
 | `fragment-rules` | `[{"terms":["pricing","plan"],"slot":"promo"}]` |
 
-#### 3. Custom add-ons
+#### 3. `suggestions` (smart clustering + EDS sheet suggestions)
+
+Generates concise, deduplicated query suggestions from either an authored EDS JSON sheet (`suggestion-sheet`), n-gram phrase clustering across results, or both:
+
+| Key | Value | Notes |
+| --- | --- | --- |
+| `addons` | `suggestions` | Enables the add-on |
+| `suggestion-sheet` | `/search-suggestions.json` | Optional; EDS sheet with `terms, suggestion, subtitle, badge, html` |
+| `suggestion-fields` | `title` | Optional; comma-separated fields for phrase clustering |
+| `suggestion-limit` | `8` | Optional; max suggestions returned |
+
+#### 4. Reference UI (`blocks/site-search/ui.js`)
+
+`blocks/site-search/ui.js` is included as a clean, zero-dependency reference UI layer (`renderShell`, `renderResults`, `renderSuggestions`, `sanitizeHtml`, `highlight`) supporting Card/List view toggling, Load more pagination, and HTML-capable ARIA combobox suggestions. Customers can import or adapt it directly for custom `render` / UI overrides without touching the search worker or add-on loader.
+
+#### 5. Custom add-ons
 
 Create `blocks/site-search/addons/<name>.js` and add `<name>` to `addons`. Any of these optional hooks may be exported:
 
