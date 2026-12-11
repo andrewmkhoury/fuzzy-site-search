@@ -72,13 +72,16 @@ function buildFeaturedRules() {
 function buildConfigRows() {
   const isFaceted = $('sc-block-name').value === 'Faceted Listings';
   const engine = $('sc-engine').value;
-  const useWorker = engine === 'worker';
-  const usePagefind = engine === 'pagefind';
+  const useWorker = engine === 'worker' || engine === 'hybrid';
+  const usePagefind = engine === 'pagefind' || engine === 'hybrid';
   const rows = [];
   const addons = [];
 
   if (isFaceted) {
-    rows.push(['provider', useWorker ? 'client' : 'pagefind']);
+    let provider = 'pagefind';
+    if (engine === 'worker') provider = 'client';
+    else if (engine === 'hybrid') provider = 'hybrid';
+    rows.push(['provider', provider]);
     if (!useWorker) rows.push(['client-enabled', 'false']);
     else rows.push(['source', $('sc-source').value.trim() || '/query-index.json']);
   } else if (useWorker) {
@@ -183,8 +186,8 @@ function buildSheetJson() {
 
 function renderOutput() {
   const engine = $('sc-engine').value;
-  $('sc-worker-fields').hidden = engine !== 'worker';
-  $('sc-pagefind-fields').hidden = engine !== 'pagefind';
+  $('sc-worker-fields').hidden = engine === 'pagefind';
+  $('sc-pagefind-fields').hidden = engine === 'worker';
   $('sc-ui-fields').hidden = !$('sc-use-ui').checked;
   $('sc-suggestions-fields').hidden = !$('sc-use-suggestions').checked;
   $('sc-fragments-fields').hidden = !$('sc-use-fragments').checked;

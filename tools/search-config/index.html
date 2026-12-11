@@ -59,10 +59,11 @@
             </label>
           </div>
         </details>
-        <label>Search Engine (choose one)
+        <label>Search Engine
           <select id="sc-engine">
             <option value="pagefind" selected>Pagefind (Full-Text Sharded Index + Typo Recovery)</option>
             <option value="worker">Query Index (Fast Fuzzy Web Worker)</option>
+            <option value="hybrid">Hybrid (Query Index + Pagefind)</option>
           </select>
         </label>
         <div id="sc-worker-fields" class="sc-subfields" hidden>
