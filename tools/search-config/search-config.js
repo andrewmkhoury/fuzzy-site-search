@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 
 let daCtx = null;
 let daToken = null;
+let daActions = null;
 
 const state = {
   suggestions: [
@@ -523,11 +524,13 @@ async function initDA() {
   try {
     // eslint-disable-next-line import/no-unresolved
     const mod = await import('https://da.live/nx/utils/sdk.js');
-    const { context, token } = await mod.default;
+    const { context, token, actions } = await mod.default;
     if (context?.org && context?.repo && token) {
       daCtx = context;
       daToken = token;
+      daActions = actions || null;
       $('sc-save-da').hidden = false;
+      if (daActions?.sendHTML) $('sc-insert-da').hidden = false;
       await loadSheetsFromDA();
       daReady = true;
       setStatus('Connected to DA.live — changes save automatically.');
@@ -536,6 +539,11 @@ async function initDA() {
 }
 
 document.addEventListener('click', async (event) => {
+  if (event.target.id === 'sc-insert-da' && daActions?.sendHTML) {
+    daActions.sendHTML(buildBlockTableHtml(buildConfigRows()));
+    setStatus('Inserted block table into the current DA page.');
+    return;
+  }
   if (event.target.id === 'sc-save-da' && daCtx && daToken) {
     const btn = event.target;
     btn.disabled = true;
