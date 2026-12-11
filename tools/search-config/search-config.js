@@ -36,6 +36,22 @@ function escapeHtml(value) {
   })[ch]);
 }
 
+function configSlug() {
+  return String($('sc-config-name')?.value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function sheetNames() {
+  const slug = configSlug();
+  return {
+    suggestions: slug ? `search-${slug}-suggestions.json` : 'search-suggestions.json',
+    featured: slug ? `search-${slug}-featured.json` : 'search-featured.json',
+  };
+}
+
 function buildFeaturedRules() {
   return state.fragmentRules
     .map((r) => {
@@ -96,8 +112,9 @@ function buildConfigRows() {
     const rules = buildFeaturedRules();
     if (slots) rows.push([isFaceted ? 'allow-slots' : 'fragment-slots', slots]);
     if (rules.length) {
-      if (isFaceted) rows.push(['featured-sheet', '/search-featured.json']);
-      else rows.push(['fragment-sheet', '/search-featured.json']);
+      const featured = `/${sheetNames().featured}`;
+      if (isFaceted) rows.push(['featured-sheet', featured]);
+      else rows.push(['fragment-sheet', featured]);
     }
   }
 
@@ -353,9 +370,15 @@ document.addEventListener('input', (event) => {
     renderPickerList(target.value);
     return;
   }
+  if (target.id === 'sc-config-name') {
+    const sheet = $('sc-suggestion-sheet');
+    if (!sheet.value.trim() || /^\/search(-[a-z0-9-]+)?-suggestions\.json$/.test(sheet.value.trim())) {
+      sheet.value = `/${sheetNames().suggestions}`;
+    }
+  }
   if (target.id === 'sc-block-name') {
     $('sc-ui-module').value = target.value === 'Faceted Listings'
-      ? '/blocks/faceted-listings/ui.js'
+      ? '/blocks/site-search/ui.js'
       : '/blocks/site-search/ui.js';
   }
   const row = target.closest('[data-idx]');
@@ -414,8 +437,9 @@ async function saveSheetToDA(filename, jsonString) {
 async function loadSheetsFromDA() {
   const { org, repo } = daCtx;
   const headers = { Authorization: `Bearer ${daToken}` };
+  const names = sheetNames();
   try {
-    const sug = await fetch(`https://admin.da.live/source/${org}/${repo}/search-suggestions.json`, { headers });
+    const sug = await fetch(`https://admin.da.live/source/${org}/${repo}/${names.suggestions}`, { headers });
     if (sug.ok) {
       const payload = await sug.json();
       if (Array.isArray(payload?.data) && payload.data.length) {
@@ -433,7 +457,7 @@ async function loadSheetsFromDA() {
   } catch { /* use defaults */ }
 
   try {
-    const feat = await fetch(`https://admin.da.live/source/${org}/${repo}/search-featured.json`, { headers });
+    const feat = await fetch(`https://admin.da.live/source/${org}/${repo}/${names.featured}`, { headers });
     if (feat.ok) {
       const payload = await feat.json();
       if (Array.isArray(payload?.data) && payload.data.length) {
@@ -470,9 +494,10 @@ document.addEventListener('click', async (event) => {
     btn.disabled = true;
     btn.textContent = 'Saving…';
     try {
-      await saveSheetToDA('search-suggestions.json', buildSheetJson());
-      await saveSheetToDA('search-featured.json', buildFeaturedJson());
-      setStatus(`Saved & previewed sheets in ${daCtx.org}/${daCtx.repo}.`);
+      const names = sheetNames();
+      await saveSheetToDA(names.suggestions, buildSheetJson());
+      await saveSheetToDA(names.featured, buildFeaturedJson());
+      setStatus(`Saved & previewed ${names.suggestions} + ${names.featured} in ${daCtx.org}/${daCtx.repo}.`);
     } catch (error) {
       setStatus(error.message);
     } finally {
@@ -568,18 +593,18 @@ document.addEventListener('click', async (event) => {
     const blob = new Blob([payload], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'search-featured.json';
+    a.download = sheetNames().featured;
     a.click();
     URL.revokeObjectURL(a.href);
-    setStatus('Downloaded search-featured.json.');
+    setStatus(`Downloaded ${sheetNames().featured}.`);
   } else if (event.target.id === 'sc-download-json') {
     const blob = new Blob([buildSheetJson()], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'search-suggestions.json';
+    a.download = sheetNames().suggestions;
     a.click();
     URL.revokeObjectURL(a.href);
-    setStatus('Downloaded search-suggestions.json.');
+    setStatus(`Downloaded ${sheetNames().suggestions}.`);
   }
 });
 
