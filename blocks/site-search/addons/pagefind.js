@@ -38,7 +38,7 @@ async function pagefind(config) {
   runtimePromise ||= import(config['pagefind-bundle'] || '/pagefind/pagefind.js')
     .then(async (module) => {
       const runtime = module.default || module;
-      await runtime.options({ bundlePath: config['pagefind-base'] || '/pagefind/' });
+      await runtime.options({ baseUrl: config['pagefind-base'] || '/pagefind/' });
       await runtime.init();
       return runtime;
     })
