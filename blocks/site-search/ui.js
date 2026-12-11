@@ -126,6 +126,14 @@ export function renderShell(block, {
   };
 }
 
+export function renderLoading(container, { view = 'card', count = 6 } = {}) {
+  container.dataset.view = view;
+  const items = Array.from({ length: count }, () => (view === 'list'
+    ? '<div class="site-search-item site-search-skeleton" aria-hidden="true"><div class="site-search-skel-line is-title"></div><div class="site-search-skel-line"></div></div>'
+    : '<div class="site-search-item site-search-skeleton" data-view="card" aria-hidden="true"><div class="site-search-skel-box"></div><div class="site-search-skel-line is-title"></div><div class="site-search-skel-line"></div></div>'));
+  container.innerHTML = items.join('');
+}
+
 export function renderResults(container, hits, { view = 'card', renderHit } = {}) {
   container.dataset.view = view;
   if (!hits.length) {

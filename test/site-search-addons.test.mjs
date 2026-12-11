@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { addonSuggestions, applyResultAddons, renderAddons } from '../blocks/site-search/addons.js';
 import { clusterPhrases } from '../blocks/site-search/addons/suggestions.js';
 import { prepareHtmlForPagefind } from '../scripts/pagefind-source.mjs';
+import { renderLoading } from '../blocks/site-search/ui.js';
 
 test('suggestions merge in plugin order and deduplicate case-insensitively', async () => {
   const addons = [
@@ -49,4 +50,14 @@ test('prepareHtmlForPagefind scopes to main and ignores cookie banners', () => {
   assert.match(prepared, /<main data-pagefind-body id="main">/);
   assert.match(prepared, /<div data-pagefind-ignore class="cookie-banner">/);
   assert.match(prepared, /<meta data-pagefind-meta="title" content="Nursing">/);
+});
+
+test('renderLoading renders customizable skeleton placeholders for card and list views', () => {
+  const container = { dataset: {}, innerHTML: '' };
+  renderLoading(container, { view: 'card', count: 3 });
+  assert.equal(container.dataset.view, 'card');
+  assert.equal((container.innerHTML.match(/site-search-skeleton/g) || []).length, 3);
+  renderLoading(container, { view: 'list', count: 2 });
+  assert.equal(container.dataset.view, 'list');
+  assert.equal((container.innerHTML.match(/site-search-skeleton/g) || []).length, 2);
 });

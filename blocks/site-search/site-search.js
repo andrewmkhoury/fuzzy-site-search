@@ -231,6 +231,10 @@ function handleSearch(e, block, config) {
   config.query = searchValue;
   config.requestId += 1;
   const { requestId } = config;
+  const resultsEl = block.querySelector('.search-results');
+  if (searchValue.trim().length >= 3 && typeof config.ui?.renderLoading === 'function' && resultsEl) {
+    config.ui.renderLoading(resultsEl, { query: searchValue, view: config.renderer || 'card' });
+  }
 
   searchParams.set('q', searchValue);
   if (window.history.replaceState) {
