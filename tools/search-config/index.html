@@ -33,6 +33,12 @@
           <label>Results per page (<code>pageSize</code>)
             <input id="sc-page-size" type="number" min="1" max="50" value="12">
           </label>
+          <label>Include Paths (optional, e.g. <code>/machines, /blog</code>)
+            <input id="sc-paths" type="text" value="" placeholder="/machines, /blog">
+          </label>
+          <label>Exclude Paths (optional, e.g. <code>/fragments</code>)
+            <input id="sc-exclude-paths" type="text" value="" placeholder="/fragments, /lp">
+          </label>
         </div>
         <label class="sc-check">
           <input id="sc-use-worker" type="checkbox" checked>
@@ -105,18 +111,18 @@
 
       <div class="sc-card">
         <label class="sc-check sc-check-heading">
-          <input id="sc-use-fragments" type="checkbox">
-          <span><strong>Authored Fragments</strong> (promoted blocks)</span>
+          <input id="sc-use-fragments" type="checkbox" checked>
+          <span><strong>Featured / Promoted Results</strong> (fragment URL, inline HTML, or page slot)</span>
         </label>
-        <div id="sc-fragments-fields" class="sc-subfields" hidden>
-          <label>Allowlisted Slots (comma-separated)
+        <div id="sc-fragments-fields" class="sc-subfields">
+          <label>Allowlisted Page Slots (for Slot rules)
             <input id="sc-fragment-slots" type="text" value="promo">
           </label>
-          <div class="sc-row-head">
-            <h3>Fragment Rules</h3>
+          <div class="sc-row-head sc-dyn-full">
+            <h3>Featured / Injection Rules</h3>
             <button type="button" id="sc-add-rule" class="sc-btn-sm">+ Add Rule</button>
           </div>
-          <div id="sc-fragment-rows" class="sc-dynamic-list"></div>
+          <div id="sc-fragment-rows" class="sc-dynamic-list sc-dyn-full"></div>
         </div>
       </div>
     </section>
@@ -148,5 +154,15 @@
   </main>
 
   <script type="module" src="./search-config.js"></script>
+
+  <dialog id="sc-picker" class="sc-picker" aria-label="Browse site paths and fragments">
+    <div class="sc-picker-head">
+      <h3>Browse Pages &amp; Fragments</h3>
+      <button type="button" id="sc-picker-close" class="sc-btn-sm">Close</button>
+    </div>
+    <input id="sc-picker-filter" type="text" placeholder="Filter by path (e.g. /fragments or /machines)...">
+    <p id="sc-picker-status" class="sc-status"></p>
+    <ul id="sc-picker-list" class="sc-picker-list"></ul>
+  </dialog>
 </body>
 </html>

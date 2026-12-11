@@ -1,5 +1,27 @@
 let runtimePromise;
 
+function list(value) {
+  return String(value || '').split(',').map((item) => item.trim()).filter(Boolean);
+}
+
+function normalizePrefix(value) {
+  const clean = String(value || '').trim().replace(/\/+$/, '');
+  return clean.startsWith('/') ? clean : `/${clean}`;
+}
+
+function matchesPathRules(urlValue, include = [], exclude = []) {
+  if (!include.length && !exclude.length) return true;
+  let pathname = String(urlValue || '/');
+  try {
+    pathname = new URL(pathname, 'https://search.invalid').pathname;
+  } catch { /* use raw */ }
+  const normalized = pathname.replace(/\/+$/, '') || '/';
+  const isMatch = (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`);
+  if (exclude.some(isMatch)) return false;
+  if (!include.length) return true;
+  return include.some(isMatch);
+}
+
 function canonicalPath(value) {
   const raw = String(value || '');
   try {
@@ -31,16 +53,22 @@ export default {
       const response = await (await pagefind(config)).search(query);
       const data = await Promise.all((response.results || []).slice(0, Number(config['pagefind-limit']) || 10).map(({ data: getData }) => getData()));
       const primary = new Set(results.map(({ document }) => canonicalPath(document.path)));
+      const include = list(config['pagefind-paths'] || config.paths).map(normalizePrefix);
+      const exclude = list(config['pagefind-exclude-paths'] || config['exclude-paths'])
+        .map(normalizePrefix);
       const origin = config['pagefind-origin'];
-      const extra = data.filter((item) => !primary.has(canonicalPath(item.url))).map((item) => ({
-        document: {
-          ...item.meta,
-          path: origin && origin !== 'local' ? new URL(item.url, origin).href : item.url,
-          title: item.meta?.title || item.url,
-          description: item.excerpt || item.meta?.description || '',
-        },
-        matches: [],
-      }));
+      const extra = data
+        .filter((item) => !primary.has(canonicalPath(item.url)))
+        .filter((item) => matchesPathRules(item.url, include, exclude))
+        .map((item) => ({
+          document: {
+            ...item.meta,
+            path: origin && origin !== 'local' ? new URL(item.url, origin).href : item.url,
+            title: item.meta?.title || item.url,
+            description: item.excerpt || item.meta?.description || '',
+          },
+          matches: [],
+        }));
       return [...results, ...extra];
     } catch (error) {
       // eslint-disable-next-line no-console

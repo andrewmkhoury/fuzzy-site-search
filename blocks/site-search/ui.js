@@ -1,5 +1,6 @@
 const ALLOWED_TAGS = new Set([
-  'b', 'br', 'code', 'div', 'em', 'i', 'img', 'mark', 'p', 'small', 'span', 'strong', 'sub', 'sup', 'ul', 'li',
+  'a', 'b', 'br', 'code', 'div', 'em', 'h2', 'h3', 'h4', 'i', 'img', 'li', 'mark', 'p', 'small',
+  'span', 'strong', 'sub', 'sup', 'ul',
 ]);
 
 export function escapeHtml(value) {
@@ -34,6 +35,10 @@ export function sanitizeHtml(html) {
     }
     const el = document.createElement(tag);
     if (node.hasAttribute('class')) el.setAttribute('class', node.getAttribute('class'));
+    if (tag === 'a') {
+      const href = node.getAttribute('href');
+      if (isSafeUrl(href)) el.setAttribute('href', href);
+    }
     if (tag === 'img') {
       const src = node.getAttribute('src');
       if (!isSafeUrl(src)) return null;

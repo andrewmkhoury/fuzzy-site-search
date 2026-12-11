@@ -62,19 +62,21 @@ Appends deduplicated Pagefind results after the fast fuzzy Web Worker results.
 | `pagefind-base` | `/pagefind/` | Optional; default `/pagefind/` |
 | `pagefind-limit` | `10` | Optional; max Pagefind hits appended |
 | `pagefind-origin` | `local` | Optional; e.g. `https://example.com` for cross-origin links |
+| `paths` | `/machines, /blog` | Optional; restrict results to matching path prefixes |
+| `exclude-paths` | `/fragments, /lp` | Optional; exclude matching path prefixes |
 
 #### 2. `fragments` (promoted / featured authored blocks)
 
-Clones allowlisted authored DOM fragments into the results container when the query matches configured terms (raw HTML strings are never accepted).
+Injects a same-origin EDS fragment (`fragment`), sanitized inline HTML (`html`), or an allowlisted page slot (`slot`) above search results when the query matches configured terms.
 
-1. Author a hidden or section element on the page with `data-search-fragment="promo"`.
+1. For `slot` rules, author a hidden element on the page with `data-search-fragment="promo"`.
 2. Add the allowlist and rules to your `Site Search` block:
 
 | Key | Value |
 | --- | --- |
 | `addons` | `fragments` |
 | `fragment-slots` | `promo` |
-| `fragment-rules` | `[{"terms":["pricing","plan"],"slot":"promo"}]` |
+| `fragment-rules` | `[{"terms":["pricing"],"fragment":"/fragments/promo"},{"terms":["plan"],"html":"<h3>Plans</h3><p>Compare tiers</p>"}]` |
 
 #### 3. `suggestions` (smart clustering + EDS sheet suggestions)
 
