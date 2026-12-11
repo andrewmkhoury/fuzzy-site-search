@@ -6,13 +6,15 @@ on:
   workflow_dispatch:
     inputs:
       site:
-        description: Published site origin (defaults to vars.SITE_URL)
+        description: Published site origin (defaults to vars.SITE_URL or https://main--<repo>--<owner>.aem.live)
         required: false
         default: ''
       paths:
         description: Comma-separated changed paths (empty = rebuild all applicable configs)
         required: false
         default: ''
+  schedule:
+    - cron: '0 3 * * *'
 
 permissions:
   contents: write
@@ -32,7 +34,7 @@ jobs:
 
       - name: Rebuild applicable Pagefind bundles
         env:
-          SITE_URL: ${{ github.event.client_payload.site || inputs.site || vars.SITE_URL }}
+          SITE_URL: ${{ github.event.client_payload.site || inputs.site || vars.SITE_URL || format('https://main--{0}--{1}.aem.live', github.event.repository.name, github.repository_owner) }}
           CHANGED_PATHS: ${{ github.event.client_payload.paths || github.event.client_payload.path || inputs.paths }}
           PAGEFIND_SITE_TOKEN: ${{ secrets.PAGEFIND_SITE_TOKEN }}
         run: node scripts/pagefind-publish.mjs
