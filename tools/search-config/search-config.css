@@ -106,11 +106,9 @@ body {
 
 label {
   color: var(--sc-muted);
-  display: flex;
-  flex-direction: column;
+  display: block;
   font-size: 0.82rem;
   font-weight: 600;
-  gap: 5px;
 }
 
 input[type='text'],
@@ -120,9 +118,11 @@ select {
   border: 1px solid var(--sc-border);
   border-radius: 6px;
   color: var(--sc-text);
+  display: block;
   font: inherit;
   font-size: 0.9rem;
   font-weight: 400;
+  margin-top: 5px;
   padding: 8px 10px;
   width: 100%;
 }
@@ -131,6 +131,7 @@ select {
   align-items: center;
   color: var(--sc-text);
   cursor: pointer;
+  display: flex;
   flex-direction: row;
   font-size: 0.92rem;
   gap: 8px;
