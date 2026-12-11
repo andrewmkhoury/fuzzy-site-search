@@ -17,6 +17,13 @@ The search uses BM25 scoring across title, description, and path fields, locale-
 
 The regular `search` block from the AEM Block Collection template remains separate. The `site-search` block uses the fuzzy, progressively loaded implementation.
 
+### Scale & Page Limits
+
+| Search Tier | Recommended Sweet Spot | Upper Bound | Notes |
+| --- | --- | --- | --- |
+| **Fuzzy Web Worker** (`/query-index.json`) | **1 – 15,000** pages/items | **~25,000** rows | Progressive JSON fetch; sub-50 ms queries; ~100–250 MB tab RAM at upper bound. |
+| **Pagefind** (`/pagefind/`) | **50 – 10,000** pages | **~100,000** pages | ~40.1 MB total bundle at 100k (~50 ms warm queries; cold broad typo queries ~7 s). Above 25k–50k, split by section/locale or use a server index. |
+
 ### Search behavior
 
 - The search index is fetched in pages from a worker; results can appear while additional pages continue loading.
