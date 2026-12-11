@@ -1,3 +1,5 @@
+import { correctQuery } from '../fuzzy.js';
+
 let runtimePromise;
 
 function list(value) {
@@ -50,7 +52,35 @@ async function pagefind(config) {
 export default {
   async transformResults(query, results, { config }) {
     try {
-      const response = await (await pagefind(config)).search(query);
+      const pf = await pagefind(config);
+      let response = await pf.search(query);
+      if (!(response.results || []).length && String(query || '').trim().length >= 3) {
+        const tokens = String(query).trim().split(/\s+/).filter((t) => t.length >= 3);
+        const prefixes = [...new Set(
+          tokens.flatMap((t) => [t.slice(0, 2), t.slice(1, 3)]),
+        )].filter((p) => p.length >= 2);
+        const probeResponses = await Promise.all(
+          prefixes.slice(0, 3).map((prefix) => pf.search(prefix).catch(() => null)),
+        );
+        const probeItems = probeResponses
+          .flatMap((r) => (r?.results || []).slice(0, 8))
+          .slice(0, 12);
+        const probeData = await Promise.all(
+          probeItems.map(({ data: getData }) => getData().catch(() => null)),
+        );
+        const vocab = new Set();
+        probeData.filter(Boolean).forEach((item) => {
+          const text = `${item.meta?.title || ''} ${item.excerpt || ''}`.replace(/<[^>]+>/g, ' ');
+          text.split(/[^a-zA-Z0-9-]+/).forEach((word) => {
+            if (word.length >= 3) vocab.add(word);
+          });
+        });
+        const fixed = correctQuery(query, vocab);
+        if (fixed) {
+          const retry = await pf.search(fixed);
+          if (retry?.results?.length) response = retry;
+        }
+      }
       const data = await Promise.all((response.results || []).slice(0, Number(config['pagefind-limit']) || 10).map(({ data: getData }) => getData()));
       const primary = new Set(results.map(({ document }) => canonicalPath(document.path)));
       const include = list(config['pagefind-paths'] || config.paths).map(normalizePrefix);

@@ -71,20 +71,23 @@ function buildFeaturedRules() {
 
 function buildConfigRows() {
   const isFaceted = $('sc-block-name').value === 'Faceted Listings';
+  const engine = $('sc-engine').value;
+  const useWorker = engine === 'worker';
+  const usePagefind = engine === 'pagefind';
   const rows = [];
   const addons = [];
 
   if (isFaceted) {
-    rows.push(['provider', $('sc-use-worker').checked ? 'hybrid' : 'pagefind']);
-    if (!$('sc-use-worker').checked) rows.push(['client-enabled', 'false']);
+    rows.push(['provider', useWorker ? 'client' : 'pagefind']);
+    if (!useWorker) rows.push(['client-enabled', 'false']);
     else rows.push(['source', $('sc-source').value.trim() || '/query-index.json']);
-  } else if ($('sc-use-worker').checked) {
+  } else if (useWorker) {
     rows.push(['source', $('sc-source').value.trim() || '/query-index.json']);
   } else {
     rows.push(['client-enabled', 'false']);
   }
 
-  if ($('sc-use-pagefind').checked) {
+  if (usePagefind) {
     addons.push('pagefind');
     const bundle = $('sc-pagefind-bundle').value.trim();
     if (isFaceted) rows.push(['bundle', bundle || '/pagefind/pagefind.js']);
@@ -179,8 +182,9 @@ function buildSheetJson() {
 }
 
 function renderOutput() {
-  $('sc-worker-fields').hidden = !$('sc-use-worker').checked;
-  $('sc-pagefind-fields').hidden = !$('sc-use-pagefind').checked;
+  const engine = $('sc-engine').value;
+  $('sc-worker-fields').hidden = engine !== 'worker';
+  $('sc-pagefind-fields').hidden = engine !== 'pagefind';
   $('sc-ui-fields').hidden = !$('sc-use-ui').checked;
   $('sc-suggestions-fields').hidden = !$('sc-use-suggestions').checked;
   $('sc-fragments-fields').hidden = !$('sc-use-fragments').checked;
@@ -373,22 +377,18 @@ function scheduleAutoSave() {
 }
 
 function applyPreset(name) {
-  if (name === 'hybrid') {
-    $('sc-use-worker').checked = true;
-    $('sc-use-pagefind').checked = true;
+  if (name === 'worker') {
+    $('sc-engine').value = 'worker';
     $('sc-use-suggestions').checked = true;
     $('sc-use-fragments').checked = false;
     $('sc-use-ui').checked = true;
-    $('sc-pagefind-origin').value = 'local';
   } else if (name === 'full') {
-    $('sc-use-worker').checked = true;
-    $('sc-use-pagefind').checked = true;
+    $('sc-engine').value = 'pagefind';
     $('sc-use-suggestions').checked = true;
     $('sc-use-fragments').checked = true;
     $('sc-use-ui').checked = true;
   } else if (name === 'pagefind') {
-    $('sc-use-worker').checked = false;
-    $('sc-use-pagefind').checked = true;
+    $('sc-engine').value = 'pagefind';
     $('sc-use-suggestions').checked = true;
     $('sc-use-fragments').checked = false;
     $('sc-use-ui').checked = true;

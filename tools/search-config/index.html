@@ -14,9 +14,9 @@
     </div>
     <div class="sc-presets">
       <button type="button" id="sc-save-da" class="sc-btn-primary" hidden>Save Sheets to DA</button>
-      <button type="button" data-preset="hybrid">Hybrid + Suggestions</button>
-      <button type="button" data-preset="full">Full Setup</button>
+      <button type="button" data-preset="worker">Query Index Only</button>
       <button type="button" data-preset="pagefind">Pagefind Only</button>
+      <button type="button" data-preset="full">Full Setup</button>
     </div>
   </header>
 
@@ -59,20 +59,17 @@
             </label>
           </div>
         </details>
-        <label class="sc-check">
-          <input id="sc-use-worker" type="checkbox" checked>
-          <span><strong>Fuzzy Web Worker</strong> (<code>/query-index.json</code>)</span>
+        <label>Search Engine (choose one)
+          <select id="sc-engine">
+            <option value="pagefind" selected>Pagefind (Full-Text Sharded Index + Typo Recovery)</option>
+            <option value="worker">Query Index (Fast Fuzzy Web Worker)</option>
+          </select>
         </label>
-        <div id="sc-worker-fields" class="sc-subfields">
+        <div id="sc-worker-fields" class="sc-subfields" hidden>
           <label>Query Index Source
             <input id="sc-source" type="text" value="/query-index.json">
           </label>
         </div>
-
-        <label class="sc-check">
-          <input id="sc-use-pagefind" type="checkbox" checked>
-          <span><strong>Pagefind</strong> (whole-site static index)</span>
-        </label>
         <div id="sc-pagefind-fields" class="sc-subfields">
           <label>Bundle Path
             <input id="sc-pagefind-bundle" type="text" value="/pagefind/pagefind.js">
