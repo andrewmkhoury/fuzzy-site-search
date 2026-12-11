@@ -72,11 +72,12 @@ Injects a same-origin EDS fragment (`fragment`), sanitized inline HTML (`html`),
 1. For `slot` rules, author a hidden element on the page with `data-search-fragment="promo"`.
 2. Add the allowlist and rules to your `Site Search` block:
 
-| Key | Value |
-| --- | --- |
-| `addons` | `fragments` |
-| `fragment-slots` | `promo` |
-| `fragment-rules` | `[{"terms":["pricing"],"fragment":"/fragments/promo"},{"terms":["plan"],"html":"<h3>Plans</h3><p>Compare tiers</p>"}]` |
+| Key | Value | Notes |
+| --- | --- | --- |
+| `addons` | `fragments` | Enables the add-on |
+| `fragment-sheet` | `/search-featured.json` | Recommended; EDS sheet with `terms, fragment, html, slot` columns (no JSON in block cells) |
+| `fragment-slots` | `promo` | Optional; allowlisted `[data-search-fragment]` slots |
+| `fragment-rules` | `[{"terms":["pricing"],"fragment":"/fragments/promo"}]` | Optional inline JSON fallback |
 
 #### 3. `suggestions` (smart clustering + EDS sheet suggestions)
 
@@ -91,11 +92,11 @@ Generates concise, deduplicated query suggestions from either an authored EDS JS
 
 #### 4. Reference UI & drop-in customization (`blocks/site-search/ui.js`)
 
-`blocks/site-search/ui.js` is included as a clean, zero-dependency reference UI layer (`renderShell`, `renderResults`, `renderSuggestions`, `sanitizeHtml`, `highlight`) supporting Card/List view toggling, Load more pagination, and HTML-capable ARIA combobox suggestions.
+`blocks/site-search/ui.js` is included as a clean, zero-dependency reference UI layer (`renderShell`, `renderLoading`, `renderResults`, `renderSuggestions`, `sanitizeHtml`, `highlight`) supporting Card/List view toggling, skeleton loading states, Load more pagination, and HTML-capable ARIA combobox suggestions.
 
 To swap in a custom UI without modifying `site-search.js`, either:
-- Set `ui-module` in your `Site Search` block config (e.g. `/blocks/site-search/ui.js` or your own module exporting `renderShell`, `renderResults`, or `renderResult`), or
-- Pass hooks directly to `decorate(block, { renderResult, renderResults, renderShell })`.
+- Set `ui-module` in your `Site Search` block config (e.g. `/blocks/site-search/ui.js` or your own module exporting `renderShell`, `renderLoading`, `renderResults`, or `renderResult`), or
+- Pass hooks directly to `decorate(block, { renderResult, renderResults, renderLoading, renderShell })`.
 
 #### 5. Custom add-ons
 
@@ -116,9 +117,15 @@ export default {
 
 Add-on failures are caught and logged so primary fuzzy search stays functional.
 
-#### 6. Visual Configurator (`tools/search-config/`)
+#### 6. Visual Configurator & Sheet Setup (`tools/search-config/`)
 
-Open `/tools/search-config/` in your browser (or register it as a DA.live / Sidekick tool) to visually toggle add-ons, edit `fragment-rules` and `search-suggestions.json` rows with live HTML preview, and copy a formatted block table straight into DA.live, Google Docs, or Word.
+Open `/tools/search-config/index.html` in your browser (or register it as a DA.live / Sidekick tool) to visually toggle add-ons, browse site paths/fragments, edit curated suggestions and featured rules with live HTML preview, and copy a formatted block table straight into DA.live, Google Docs, or Word.
+
+**Where sheets live & manual setup**:
+- Dynamic search + clustered suggestions require **no** extra sheets.
+- If using curated suggestions or promoted fragments:
+  1. Create `search-suggestions` and/or `search-featured` as spreadsheets in DA.live / Google Sheets / SharePoint at your site root (or export them from `/tools/search-config/index.html` and upload), then **Preview** them so EDS serves `/search-suggestions.json` and `/search-featured.json` (static `.json` files in Git also work).
+  2. Paste the generated `Site Search` block table into your `/search` page and **Preview** `/search`.
 
 ## Local development
 
