@@ -6,6 +6,7 @@ import {
   isConfigApplicable,
   outputDirFromConfig,
 } from '../scripts/pagefind-publish.mjs';
+import { appendSecretId } from '../scripts/setup-site-token.mjs';
 
 const configs = [
   {
@@ -56,4 +57,11 @@ test('changedPathsSince filters only entries newer than last index timestamp', (
   ];
   const since = Math.floor(Date.parse('2026-12-10T00:00:00Z') / 1000);
   assert.deepEqual(changedPathsSince(entries, since), ['/new-iso', '/new-epoch']);
+});
+
+test('appendSecretId appends id once without dropping existing access rules', () => {
+  const first = appendSecretId({ allow: ['*@adobe.com'], secretId: ['a'] }, 'b');
+  assert.deepEqual(first, { allow: ['*@adobe.com'], secretId: ['a', 'b'] });
+  const dup = appendSecretId(first, 'b');
+  assert.deepEqual(dup.secretId, ['a', 'b']);
 });
