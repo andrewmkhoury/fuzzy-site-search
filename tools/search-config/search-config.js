@@ -402,6 +402,47 @@ function applyPreset(name) {
   scheduleAutoSave();
 }
 
+function detectDaOrgRepo() {
+  const hashMatch = window.location.hash.match(/^#\/([^/]+)\/([^/]+)/);
+  if (hashMatch) return { org: hashMatch[1], repo: hashMatch[2] };
+  const hostMatch = window.location.hostname.match(
+    /^[^-]+--([^-]+(?:-[^-]+)*)--([^.]+)\.aem\.(?:page|live)$/,
+  );
+  if (hostMatch) return { org: hostMatch[2], repo: hostMatch[1] };
+  return null;
+}
+
+function updateEnvironmentUi() {
+  const inDa = Boolean(daCtx && daToken);
+  const canInsert = Boolean(daActions?.sendHTML);
+  $('sc-save-da').hidden = !inDa;
+  $('sc-insert-da').hidden = !canInsert;
+  $('sc-copy-table').hidden = canInsert;
+  $('sc-copy-html').hidden = canInsert;
+  $('sc-copy-json').hidden = inDa;
+  $('sc-download-json').hidden = inDa;
+  $('sc-download-featured').hidden = inDa;
+
+  if (inDa) {
+    $('sc-da-banner').hidden = true;
+    const step3 = canInsert
+      ? '<strong>3. Click &ldquo;Insert Block into Page&rdquo;</strong> — inserts directly into this DA page.'
+      : '<strong>3. Copy the table</strong> — paste into your search page.';
+    $('sc-steps').innerHTML = `
+      <li><strong>1. Describe your search</strong> — paste the URL of the search page (e.g. <code>/search/machines</code>).</li>
+      <li><strong>2. Sheets auto-save</strong> — saved directly to DA.live on every edit.</li>
+      <li>${step3}</li>`;
+    return;
+  }
+
+  const detected = detectDaOrgRepo();
+  if (detected) {
+    const slug = ($('sc-search-url')?.value.trim() || '/search').replace(/^\/+/, '') || 'search';
+    $('sc-open-da').href = `https://da.live/edit#/${detected.org}/${detected.repo}/${slug}`;
+    $('sc-da-banner').hidden = false;
+  }
+}
+
 document.addEventListener('input', (event) => {
   const { target } = event;
   if (target.id === 'sc-picker-filter') {
@@ -413,6 +454,7 @@ document.addEventListener('input', (event) => {
     if (!sheet.value.trim() || /^\/search(-[a-z0-9-]+)?-suggestions\.json$/.test(sheet.value.trim())) {
       sheet.value = `/${sheetNames().suggestions}`;
     }
+    updateEnvironmentUi();
   }
   if (target.id === 'sc-block-name') {
     $('sc-ui-module').value = target.value === 'Faceted Listings'
@@ -521,6 +563,7 @@ async function loadSheetsFromDA() {
 }
 
 async function initDA() {
+  updateEnvironmentUi();
   try {
     // eslint-disable-next-line import/no-unresolved
     const mod = await import('https://da.live/nx/utils/sdk.js');
@@ -529,10 +572,9 @@ async function initDA() {
       daCtx = context;
       daToken = token;
       daActions = actions || null;
-      $('sc-save-da').hidden = false;
-      if (daActions?.sendHTML) $('sc-insert-da').hidden = false;
       await loadSheetsFromDA();
       daReady = true;
+      updateEnvironmentUi();
       setStatus('Connected to DA.live — changes save automatically.');
     }
   } catch { /* Standalone mode outside DA.live */ }

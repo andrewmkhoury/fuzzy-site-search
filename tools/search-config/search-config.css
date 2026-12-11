@@ -48,6 +48,33 @@ body {
   gap: 8px;
 }
 
+.sc-banner {
+  align-items: center;
+  background: #eef3ff;
+  border: 1px solid #c5d4f7;
+  border-radius: 12px;
+  color: var(--sc-navy);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+  gap: 12px;
+  justify-content: space-between;
+  margin: 0 auto 14px;
+  max-width: 1280px;
+  padding: 12px 20px;
+}
+
+.sc-banner[hidden] {
+  display: none;
+}
+
+.sc-banner a {
+  border-radius: 7px;
+  display: inline-block;
+  padding: 7px 14px;
+  text-decoration: none;
+}
+
 .sc-steps {
   background: var(--sc-card);
   border: 1px solid var(--sc-border);
