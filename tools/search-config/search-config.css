@@ -48,6 +48,48 @@ body {
   gap: 8px;
 }
 
+.sc-steps {
+  background: var(--sc-card);
+  border: 1px solid var(--sc-border);
+  border-radius: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  list-style: none;
+  margin: 0 auto 24px;
+  max-width: 1280px;
+  padding: 12px 20px;
+}
+
+.sc-steps li {
+  color: var(--sc-muted);
+  font-size: 0.85rem;
+}
+
+.sc-steps strong {
+  color: var(--sc-navy);
+}
+
+.sc-hint {
+  color: var(--sc-muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+  margin: 4px 0 0;
+}
+
+.sc-advanced {
+  border-top: 1px solid var(--sc-border);
+  margin-top: 8px;
+  padding-top: 8px;
+}
+
+.sc-advanced summary {
+  color: var(--sc-muted);
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
 .sc-grid {
   align-items: start;
   display: grid;

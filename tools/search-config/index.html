@@ -20,6 +20,12 @@
     </div>
   </header>
 
+  <ol class="sc-steps" aria-label="How to use">
+    <li><strong>1. Describe your search</strong> — paste the URL of the search page (e.g. <code>/search/machines</code>).</li>
+    <li><strong>2. Sheets save automatically</strong> — no download/upload when opened inside DA.live.</li>
+    <li><strong>3. Copy the table</strong> — paste it into the search block on that page in DA.live.</li>
+  </ol>
+
   <main class="sc-grid">
     <section class="sc-panel" aria-label="Configuration">
       <div class="sc-card">
@@ -31,19 +37,28 @@
               <option value="Faceted Listings">Faceted Listings</option>
             </select>
           </label>
-          <label>Config Name (optional — gives this search its own sheets, e.g. <code>machines</code> → <code>search-machines-suggestions.json</code>)
-            <input id="sc-config-name" type="text" value="" placeholder="blank = search-suggestions.json / search-featured.json">
+          <label>Search Page URL (optional — we'll name the sheets for you)
+            <input id="sc-search-url" type="text" value="" placeholder="/search/machines">
           </label>
-          <label>Results per page (<code>pageSize</code>)
-            <input id="sc-page-size" type="number" min="1" max="50" value="12">
+          <label>Config Name (optional)
+            <input id="sc-config-name" type="text" value="" placeholder="auto from URL, or e.g. machines">
           </label>
-          <label>Include Paths (optional, e.g. <code>/machines, /blog</code>)
-            <input id="sc-paths" type="text" value="" placeholder="/machines, /blog">
-          </label>
-          <label>Exclude Paths (optional, e.g. <code>/fragments</code>)
-            <input id="sc-exclude-paths" type="text" value="" placeholder="/fragments, /lp">
-          </label>
+          <p class="sc-hint sc-dyn-full" id="sc-sheet-hint"></p>
         </div>
+        <details class="sc-advanced">
+          <summary>Advanced options</summary>
+          <div class="sc-fields">
+            <label>Results per page (<code>pageSize</code>)
+              <input id="sc-page-size" type="number" min="1" max="50" value="12">
+            </label>
+            <label>Include Paths (optional, e.g. <code>/machines, /blog</code>)
+              <input id="sc-paths" type="text" value="" placeholder="/machines, /blog">
+            </label>
+            <label>Exclude Paths (optional, e.g. <code>/fragments</code>)
+              <input id="sc-exclude-paths" type="text" value="" placeholder="/fragments, /lp">
+            </label>
+          </div>
+        </details>
         <label class="sc-check">
           <input id="sc-use-worker" type="checkbox" checked>
           <span><strong>Fuzzy Web Worker</strong> (<code>/query-index.json</code>)</span>
@@ -106,7 +121,7 @@
 
         <div class="sc-sheet-editor">
           <div class="sc-row-head">
-            <h3>Curated Suggestions (<code>search-suggestions.json</code>)</h3>
+            <h3>Curated Suggestions <span class="sc-hint" id="sc-suggestions-file"></span></h3>
             <button type="button" id="sc-add-suggestion" class="sc-btn-sm">+ Add Row</button>
           </div>
           <div id="sc-suggestion-rows" class="sc-dynamic-list"></div>
@@ -149,7 +164,7 @@
 
       <div class="sc-card">
         <div class="sc-row-head">
-          <h2><code>search-suggestions.json</code></h2>
+          <h2><code id="sc-output-file">search-suggestions.json</code></h2>
           <div class="sc-actions">
             <button type="button" id="sc-copy-json" class="sc-btn-secondary">Copy JSON</button>
             <button type="button" id="sc-download-json" class="sc-btn-primary">Download JSON</button>

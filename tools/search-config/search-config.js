@@ -37,11 +37,17 @@ function escapeHtml(value) {
 }
 
 function configSlug() {
-  return String($('sc-config-name')?.value || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+  const manual = String($('sc-config-name')?.value || '').trim();
+  if (manual) {
+    return manual.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+  const url = String($('sc-search-url')?.value || '').trim();
+  if (!url) return '';
+  try {
+    const path = new URL(url, window.location.origin).pathname;
+    const seg = path.split('/').filter(Boolean).pop() || '';
+    return seg.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  } catch { return ''; }
 }
 
 function sheetNames() {
@@ -178,6 +184,13 @@ function renderOutput() {
   $('sc-ui-fields').hidden = !$('sc-use-ui').checked;
   $('sc-suggestions-fields').hidden = !$('sc-use-suggestions').checked;
   $('sc-fragments-fields').hidden = !$('sc-use-fragments').checked;
+
+  const names = sheetNames();
+  $('sc-sheet-hint').textContent = configSlug()
+    ? `Sheets for this search: ${names.suggestions} + ${names.featured}`
+    : 'Using default sheets: search-suggestions.json + search-featured.json';
+  $('sc-suggestions-file').textContent = `(${names.suggestions})`;
+  $('sc-output-file').textContent = names.suggestions;
 
   const rows = buildConfigRows();
   $('sc-table-preview').innerHTML = buildBlockTableHtml(rows);
@@ -339,6 +352,26 @@ function setStatus(message) {
   }, 2500);
 }
 
+let daReady = false;
+let autoSaveTimer = null;
+let persistSheets = null;
+
+function scheduleAutoSave() {
+  if (!daCtx || !daToken || !daReady || !persistSheets) return;
+  clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(async () => {
+    const btn = $('sc-save-da');
+    btn.disabled = true;
+    try {
+      await persistSheets();
+    } catch (error) {
+      setStatus(error.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }, 1200);
+}
+
 function applyPreset(name) {
   if (name === 'hybrid') {
     $('sc-use-worker').checked = true;
@@ -362,6 +395,7 @@ function applyPreset(name) {
     $('sc-pagefind-origin').value = 'local';
   }
   renderOutput();
+  scheduleAutoSave();
 }
 
 document.addEventListener('input', (event) => {
@@ -370,7 +404,7 @@ document.addEventListener('input', (event) => {
     renderPickerList(target.value);
     return;
   }
-  if (target.id === 'sc-config-name') {
+  if (target.id === 'sc-config-name' || target.id === 'sc-search-url') {
     const sheet = $('sc-suggestion-sheet');
     if (!sheet.value.trim() || /^\/search(-[a-z0-9-]+)?-suggestions\.json$/.test(sheet.value.trim())) {
       sheet.value = `/${sheetNames().suggestions}`;
@@ -402,6 +436,7 @@ document.addEventListener('input', (event) => {
     }
   }
   renderOutput();
+  scheduleAutoSave();
 });
 
 function buildFeaturedJson() {
@@ -433,6 +468,13 @@ async function saveSheetToDA(filename, jsonString) {
     headers: { Authorization: `Bearer ${daToken}`, 'x-auth-token': daToken },
   });
 }
+
+persistSheets = async () => {
+  const names = sheetNames();
+  await saveSheetToDA(names.suggestions, buildSheetJson());
+  await saveSheetToDA(names.featured, buildFeaturedJson());
+  setStatus(`Auto-saved ${names.suggestions} + ${names.featured}.`);
+};
 
 async function loadSheetsFromDA() {
   const { org, repo } = daCtx;
@@ -484,6 +526,8 @@ async function initDA() {
       daToken = token;
       $('sc-save-da').hidden = false;
       await loadSheetsFromDA();
+      daReady = true;
+      setStatus('Connected to DA.live — changes save automatically.');
     }
   } catch { /* Standalone mode outside DA.live */ }
 }
@@ -546,6 +590,7 @@ document.addEventListener('click', async (event) => {
       renderFragmentRows();
     }
     renderOutput();
+    scheduleAutoSave();
     return;
   }
   if (event.target.id === 'sc-add-suggestion') {
@@ -554,10 +599,12 @@ document.addEventListener('click', async (event) => {
     });
     renderSuggestionRows();
     renderOutput();
+    scheduleAutoSave();
   } else if (event.target.id === 'sc-add-rule') {
     state.fragmentRules.push({ terms: '', mode: 'fragment', value: '/fragments/promo' });
     renderFragmentRows();
     renderOutput();
+    scheduleAutoSave();
   } else if (event.target.id === 'sc-copy-table') {
     const rows = buildConfigRows();
     const html = buildBlockTableHtml(rows);
