@@ -2,6 +2,9 @@ import { sanitizeHtml } from '../../blocks/site-search/ui.js';
 
 const $ = (id) => document.getElementById(id);
 
+let daCtx = null;
+let daToken = null;
+
 const state = {
   suggestions: [
     {
@@ -269,6 +272,21 @@ async function discoverPaths() {
     }
   } catch { /* optional */ }
 
+  if (daCtx && daToken) {
+    try {
+      const frags = await fetch(
+        `https://admin.da.live/list/${daCtx.org}/${daCtx.repo}/fragments`,
+        { headers: { Authorization: `Bearer ${daToken}` } },
+      );
+      if (frags.ok) {
+        const list = await frags.json();
+        list.filter((i) => i.ext === 'html').forEach((i) => {
+          add(`/fragments/${i.name}`, 'DA Fragment');
+        });
+      }
+    } catch { /* optional */ }
+  }
+
   cachedPaths = [...found.entries()].sort((a, b) => {
     const aFrag = a[0].includes('fragment') ? 0 : 1;
     const bFrag = b[0].includes('fragment') ? 0 : 1;
@@ -363,7 +381,106 @@ document.addEventListener('input', (event) => {
   renderOutput();
 });
 
+function buildFeaturedJson() {
+  const data = state.fragmentRules
+    .filter((r) => r.terms.trim() && r.value.trim())
+    .map((r) => ({ terms: r.terms.trim(), [r.mode]: r.value.trim() }));
+  return JSON.stringify({
+    total: data.length,
+    offset: 0,
+    limit: data.length,
+    ':type': 'sheet',
+    data,
+  }, null, 2);
+}
+
+async function saveSheetToDA(filename, jsonString) {
+  const { org, repo, ref = 'main' } = daCtx;
+  const fd = new FormData();
+  fd.append('data', new Blob([jsonString], { type: 'application/json' }), filename);
+  const up = await fetch(`https://admin.da.live/source/${org}/${repo}/${filename}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${daToken}` },
+    body: fd,
+  });
+  if (!up.ok) throw new Error(`Upload ${filename} failed (${up.status})`);
+  const slug = filename.replace(/\.json$/, '');
+  await fetch(`https://admin.hlx.page/preview/${org}/${repo}/${ref}/${slug}.json`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${daToken}`, 'x-auth-token': daToken },
+  });
+}
+
+async function loadSheetsFromDA() {
+  const { org, repo } = daCtx;
+  const headers = { Authorization: `Bearer ${daToken}` };
+  try {
+    const sug = await fetch(`https://admin.da.live/source/${org}/${repo}/search-suggestions.json`, { headers });
+    if (sug.ok) {
+      const payload = await sug.json();
+      if (Array.isArray(payload?.data) && payload.data.length) {
+        state.suggestions = payload.data.map((r) => ({
+          terms: r.terms || '',
+          suggestion: r.suggestion || '',
+          badge: r.badge || '',
+          url: r.url || '',
+          navigate: Boolean(r.navigate),
+          html: r.html || '',
+        }));
+        renderSuggestionRows();
+      }
+    }
+  } catch { /* use defaults */ }
+
+  try {
+    const feat = await fetch(`https://admin.da.live/source/${org}/${repo}/search-featured.json`, { headers });
+    if (feat.ok) {
+      const payload = await feat.json();
+      if (Array.isArray(payload?.data) && payload.data.length) {
+        state.fragmentRules = payload.data.map((r) => {
+          let mode = 'html';
+          if (r.fragment) mode = 'fragment';
+          else if (r.slot) mode = 'slot';
+          return { terms: r.terms || '', mode, value: r[mode] || '' };
+        });
+        renderFragmentRows();
+      }
+    }
+  } catch { /* use defaults */ }
+  renderOutput();
+}
+
+async function initDA() {
+  try {
+    // eslint-disable-next-line import/no-unresolved
+    const mod = await import('https://da.live/nx/utils/sdk.js');
+    const { context, token } = await mod.default;
+    if (context?.org && context?.repo && token) {
+      daCtx = context;
+      daToken = token;
+      $('sc-save-da').hidden = false;
+      await loadSheetsFromDA();
+    }
+  } catch { /* Standalone mode outside DA.live */ }
+}
+
 document.addEventListener('click', async (event) => {
+  if (event.target.id === 'sc-save-da' && daCtx && daToken) {
+    const btn = event.target;
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+    try {
+      await saveSheetToDA('search-suggestions.json', buildSheetJson());
+      await saveSheetToDA('search-featured.json', buildFeaturedJson());
+      setStatus(`Saved & previewed sheets in ${daCtx.org}/${daCtx.repo}.`);
+    } catch (error) {
+      setStatus(error.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Save Sheets to DA';
+    }
+    return;
+  }
   if (event.target.id === 'sc-picker-close') {
     $('sc-picker').close();
     return;
@@ -469,3 +586,4 @@ document.addEventListener('click', async (event) => {
 renderSuggestionRows();
 renderFragmentRows();
 renderOutput();
+initDA();
