@@ -107,6 +107,10 @@ export default {
 
 Add-on failures are caught and logged so primary fuzzy search stays functional.
 
+#### 6. Visual Configurator (`tools/search-config/`)
+
+Open `/tools/search-config/` in your browser (or register it as a DA.live / Sidekick tool) to visually toggle add-ons, edit `fragment-rules` and `search-suggestions.json` rows with live HTML preview, and copy a formatted block table straight into DA.live, Google Docs, or Word.
+
 ## Local development
 
 ```sh

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Site Search Configurator</title>
+  <link rel="stylesheet" href="./search-config.css">
+</head>
+<body>
+  <header class="sc-header">
+    <div>
+      <h1>Site Search Configurator</h1>
+      <p>Configure search tiers, add-ons, and curated suggestions, then paste the table into DA.live, Google Docs, or Word.</p>
+    </div>
+    <div class="sc-presets">
+      <button type="button" data-preset="hybrid">Hybrid + Suggestions</button>
+      <button type="button" data-preset="full">Full Setup</button>
+      <button type="button" data-preset="pagefind">Pagefind Only</button>
+    </div>
+  </header>
+
+  <main class="sc-grid">
+    <section class="sc-panel" aria-label="Configuration">
+      <div class="sc-card">
+        <h2>Block &amp; Search Tiers</h2>
+        <div class="sc-fields">
+          <label>Block Name
+            <select id="sc-block-name">
+              <option value="Site Search">Site Search (fuzzy-site-search)</option>
+              <option value="Faceted Listings">Faceted Listings</option>
+            </select>
+          </label>
+          <label>Results per page (<code>pageSize</code>)
+            <input id="sc-page-size" type="number" min="1" max="50" value="12">
+          </label>
+        </div>
+        <label class="sc-check">
+          <input id="sc-use-worker" type="checkbox" checked>
+          <span><strong>Fuzzy Web Worker</strong> (<code>/query-index.json</code>)</span>
+        </label>
+        <div id="sc-worker-fields" class="sc-subfields">
+          <label>Query Index Source
+            <input id="sc-source" type="text" value="/query-index.json">
+          </label>
+        </div>
+
+        <label class="sc-check">
+          <input id="sc-use-pagefind" type="checkbox" checked>
+          <span><strong>Pagefind</strong> (whole-site static index)</span>
+        </label>
+        <div id="sc-pagefind-fields" class="sc-subfields">
+          <label>Bundle Path
+            <input id="sc-pagefind-bundle" type="text" value="/pagefind/pagefind.js">
+          </label>
+          <label>Result Limit
+            <input id="sc-pagefind-limit" type="number" min="1" max="50" value="12">
+          </label>
+          <label>Result Origin (<code>local</code> or <code>https://...</code>)
+            <input id="sc-pagefind-origin" type="text" value="local" placeholder="local">
+          </label>
+        </div>
+
+        <label class="sc-check">
+          <input id="sc-use-ui" type="checkbox" checked>
+          <span><strong>Reference UI</strong> (Cards/List toggle, Load more, ARIA combobox)</span>
+        </label>
+        <div id="sc-ui-fields" class="sc-subfields">
+          <label>UI Module Path
+            <input id="sc-ui-module" type="text" value="/blocks/site-search/ui.js">
+          </label>
+          <label>Default View
+            <select id="sc-renderer">
+              <option value="card">Cards</option>
+              <option value="list">List</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="sc-card">
+        <label class="sc-check sc-check-heading">
+          <input id="sc-use-suggestions" type="checkbox" checked>
+          <span><strong>Smart Suggestions</strong> (clustering + EDS sheet)</span>
+        </label>
+        <div id="sc-suggestions-fields" class="sc-subfields">
+          <label>Suggestions Sheet URL
+            <input id="sc-suggestion-sheet" type="text" value="/search-suggestions.json">
+          </label>
+          <label>Clustering Fields
+            <input id="sc-suggestion-fields" type="text" value="title">
+          </label>
+          <label>Max Suggestions
+            <input id="sc-suggestion-limit" type="number" min="1" max="20" value="8">
+          </label>
+        </div>
+
+        <div class="sc-sheet-editor">
+          <div class="sc-row-head">
+            <h3>Curated Suggestions (<code>search-suggestions.json</code>)</h3>
+            <button type="button" id="sc-add-suggestion" class="sc-btn-sm">+ Add Row</button>
+          </div>
+          <div id="sc-suggestion-rows" class="sc-dynamic-list"></div>
+        </div>
+      </div>
+
+      <div class="sc-card">
+        <label class="sc-check sc-check-heading">
+          <input id="sc-use-fragments" type="checkbox">
+          <span><strong>Authored Fragments</strong> (promoted blocks)</span>
+        </label>
+        <div id="sc-fragments-fields" class="sc-subfields" hidden>
+          <label>Allowlisted Slots (comma-separated)
+            <input id="sc-fragment-slots" type="text" value="promo">
+          </label>
+          <div class="sc-row-head">
+            <h3>Fragment Rules</h3>
+            <button type="button" id="sc-add-rule" class="sc-btn-sm">+ Add Rule</button>
+          </div>
+          <div id="sc-fragment-rows" class="sc-dynamic-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sc-panel sc-sticky" aria-label="Generated Output">
+      <div class="sc-card">
+        <div class="sc-row-head">
+          <h2>EDS Block Table</h2>
+          <div class="sc-actions">
+            <button type="button" id="sc-copy-table" class="sc-btn-primary">Copy for Docs / DA</button>
+            <button type="button" id="sc-copy-html" class="sc-btn-secondary">Copy HTML</button>
+          </div>
+        </div>
+        <p class="sc-status" id="sc-copy-status" aria-live="polite"></p>
+        <div id="sc-table-preview" class="sc-table-wrap"></div>
+      </div>
+
+      <div class="sc-card">
+        <div class="sc-row-head">
+          <h2><code>search-suggestions.json</code></h2>
+          <div class="sc-actions">
+            <button type="button" id="sc-copy-json" class="sc-btn-secondary">Copy JSON</button>
+            <button type="button" id="sc-download-json" class="sc-btn-primary">Download JSON</button>
+          </div>
+        </div>
+        <pre id="sc-json-preview" class="sc-code"></pre>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./search-config.js"></script>
+</body>
+</html>
