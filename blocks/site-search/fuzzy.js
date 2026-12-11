@@ -93,3 +93,68 @@ export function correctQuery(query, vocabulary) {
 
   return changed ? corrected.join(' ') : null;
 }
+
+/**
+ * Compact built-in equivalence groups (comma-separated) for common web/docs/
+ * commerce abbreviations and synonyms. Compresses to ~500 bytes gzipped.
+ */
+export const DEFAULT_SYNONYM_GROUPS = [
+  'doc,docs,documentation,manual,manuals,guide,guides,handbook',
+  'help,support,service,assist,assistance,troubleshoot,troubleshooting',
+  'faq,faqs,question,questions',
+  'price,pricing,cost,quote,estimate',
+  'buy,purchase,order,shop,store',
+  'contact,reach,email,phone,call,talk',
+  'install,installation,setup,configure,configuration,config',
+  'upgrade,retrofit,modernize,update',
+  'spec,specs,specification,specifications,datasheet',
+  'video,videos,demo,webinar',
+  'blog,article,articles,news,post,posts',
+  'job,jobs,career,careers,hiring',
+];
+
+/**
+ * Builds an O(1) lookup Map<term, string[]> from compact synonym group strings/arrays.
+ * @param {Array<string|string[]>} groups
+ * @returns {Map<string, string[]>}
+ */
+export function buildSynonymMap(groups = DEFAULT_SYNONYM_GROUPS) {
+  const map = new Map();
+  groups.forEach((group) => {
+    const words = (Array.isArray(group) ? group : String(group || '').split(','))
+      .map((w) => w.trim().toLowerCase())
+      .filter(Boolean);
+    if (words.length < 2) return;
+    words.forEach((word) => {
+      const existing = map.get(word) || [];
+      words.forEach((other) => {
+        if (other !== word && !existing.includes(other)) existing.push(other);
+      });
+      map.set(word, existing);
+    });
+  });
+  return map;
+}
+
+/**
+ * Returns alternative queries by substituting each token with its synonyms.
+ * @param {string} query
+ * @param {Map<string, string[]>} synonymMap
+ * @param {number} maxVariants
+ * @returns {string[]}
+ */
+export function expandQuerySynonyms(query, synonymMap = buildSynonymMap(), maxVariants = 4) {
+  const tokens = String(query || '').trim().split(/\s+/).filter(Boolean);
+  if (!tokens.length) return [];
+  const variants = [];
+  tokens.forEach((raw, idx) => {
+    const alts = synonymMap.get(raw.toLowerCase()) || [];
+    alts.forEach((alt) => {
+      if (variants.length >= maxVariants) return;
+      const copy = [...tokens];
+      copy[idx] = alt;
+      variants.push(copy.join(' '));
+    });
+  });
+  return [...new Set(variants)];
+}

@@ -1,4 +1,4 @@
-import { correctQuery } from '../fuzzy.js';
+import { buildSynonymMap, correctQuery, expandQuerySynonyms } from '../fuzzy.js';
 
 let runtimePromise;
 
@@ -54,6 +54,14 @@ export default {
     try {
       const pf = await pagefind(config);
       let response = await pf.search(query);
+      if (!(response.results || []).length && String(query || '').trim().length >= 2) {
+        const synHit = (await Promise.all(
+          expandQuerySynonyms(query, buildSynonymMap(), 4).map((v) => pf.search(v)
+            .then((r) => ({ v, r }))
+            .catch(() => null)),
+        )).find((x) => x?.r?.results?.length);
+        if (synHit) response = synHit.r;
+      }
       if (!(response.results || []).length && String(query || '').trim().length >= 3) {
         const tokens = String(query).trim().split(/\s+/).filter((t) => t.length >= 3);
         const prefixes = [...new Set(
