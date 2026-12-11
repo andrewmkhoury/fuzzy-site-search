@@ -123,9 +123,25 @@ Open `/tools/search-config/index.html` in your browser (or register it as a DA.l
 
 **Where sheets live & manual setup**:
 - Dynamic search + clustered suggestions require **no** extra sheets.
+- **Multiple search configs on one site**: set the *Config Name* (or paste the search page URL) in the configurator — each name gets its own `search-<name>-suggestions.json` / `search-<name>-featured.json` sheets, and the generated block table references them. When opened inside DA.live, sheets also **auto-save** on every edit.
 - If using curated suggestions or promoted fragments:
   1. Create `search-suggestions` and/or `search-featured` as spreadsheets in DA.live / Google Sheets / SharePoint at your site root (or export them from `/tools/search-config/index.html` and upload), then **Preview** them so EDS serves `/search-suggestions.json` and `/search-featured.json` (static `.json` files in Git also work).
   2. Paste the generated `Site Search` block table into your `/search` page and **Preview** `/search`.
+
+#### 7. Header search entry point (`blocks/header-search/`)
+
+Make search available on **every page** from the header, in either of two modes:
+
+- `link` (pattern most sites use): the header search button navigates straight to the search page (default `/search`).
+- `overlay`: the button (or **⌘K / Ctrl+K / `/`**) opens a dialog that fetches the search page, mounts its search block — config rows included — inside the overlay, and runs the real block JS in place. Results link to normal pages; "open the search page" is one click away.
+
+Both modes lazy-load everything on first interaction (no fetch, no import, no CWV impact on pages nobody searches from). Wire-up is one dynamic import in the header block's `decorate`; enable per site via header block config rows (`page`, `mode`, `label`, `block`) or `window.headerSearchConfig`:
+
+```js
+window.headerSearchConfig = { page: '/search', mode: 'overlay', label: 'Search' };
+```
+
+For multiple search pages on one site, point each site's header (or a second entry point) at its own page, e.g. `mode: 'overlay', page: '/search/machines'`.
 
 ## Local development
 

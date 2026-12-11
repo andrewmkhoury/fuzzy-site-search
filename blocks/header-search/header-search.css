@@ -1,0 +1,89 @@
+/* header search entry point + overlay */
+
+header nav .nav-search {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 6px;
+  padding: 8px;
+}
+
+header nav .nav-search:hover {
+  color: #c0233c;
+}
+
+header nav .nav-search-label {
+  display: none;
+}
+
+@media (width >= 1024px) {
+  header nav .nav-search-label {
+    display: inline;
+  }
+}
+
+.header-search-overlay {
+  inset: 0;
+  position: fixed;
+  z-index: 100;
+}
+
+.header-search-overlay[hidden] {
+  display: none;
+}
+
+.header-search-backdrop {
+  background: rgb(17 24 39 / 45%);
+  inset: 0;
+  position: absolute;
+}
+
+.header-search-dialog {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 24px 60px rgb(17 24 39 / 30%);
+  left: 50%;
+  margin: 0 auto;
+  max-height: 85vh;
+  max-width: 860px;
+  overflow-y: auto;
+  padding: 24px;
+  position: relative;
+  top: 8vh;
+  transform: translateX(-50%);
+  width: min(860px, 92vw);
+}
+
+.header-search-close {
+  background: #f2f5fa;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 1.2rem;
+  height: 36px;
+  line-height: 1;
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 36px;
+}
+
+.header-search-close:hover {
+  background: #e5e9f2;
+}
+
+.header-search-loading,
+.header-search-error {
+  color: #5b6477;
+  padding: 32px 0;
+  text-align: center;
+}
+
+/* keep the injected search block full-width inside the dialog */
+.header-search-content > div {
+  width: 100%;
+}
