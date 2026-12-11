@@ -38,8 +38,8 @@
         <div class="sc-fields">
           <label>Block Name
             <select id="sc-block-name">
-              <option value="Site Search">Site Search (fuzzy-site-search)</option>
-              <option value="Faceted Listings">Faceted Listings</option>
+              <option value="Site Search" selected>Site Search</option>
+              <option value="Site Search (addons)">Site Search (upstream addons)</option>
             </select>
           </label>
           <label>Search Page URL (optional — we'll name the sheets for you)
@@ -178,6 +178,22 @@
       </div>
     </section>
   </main>
+
+  <dialog id="sc-da-prompt" class="sc-picker" aria-label="Open in DA.live">
+    <div class="sc-picker-head">
+      <h3>Open in DA.live Editor</h3>
+      <button type="button" id="sc-da-stay-x" class="sc-btn-sm">Close</button>
+    </div>
+    <p style="margin:0 0 10px">This site uses Document Authoring (DA.live). Open the configurator inside DA so sheets auto-save and blocks insert with one click:</p>
+    <ol style="margin:0 0 16px;padding-left:20px;line-height:1.5">
+      <li>Click <strong>Open DA.live Editor</strong> below.</li>
+      <li>Click the <strong>book icon (Open library)</strong> in the left toolbar &rarr; <strong>Search Config</strong>.</li>
+    </ol>
+    <div class="sc-actions">
+      <a id="sc-da-go" class="sc-btn-primary" href="#" style="text-decoration:none;padding:8px 14px;border-radius:7px">Open DA.live Editor &rarr;</a>
+      <button type="button" id="sc-da-stay" class="sc-btn-secondary">Stay in Standalone Mode</button>
+    </div>
+  </dialog>
 
   <script type="module" src="./search-config.js"></script>
 

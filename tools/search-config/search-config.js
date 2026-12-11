@@ -71,7 +71,7 @@ function buildFeaturedRules() {
 }
 
 function buildConfigRows() {
-  const isFaceted = $('sc-block-name').value === 'Faceted Listings';
+  const isFaceted = $('sc-block-name').value === 'Site Search';
   const engine = $('sc-engine').value;
   const useWorker = engine === 'worker' || engine === 'hybrid';
   const usePagefind = engine === 'pagefind' || engine === 'hybrid';
@@ -147,7 +147,7 @@ function buildConfigRows() {
 }
 
 function buildBlockTableHtml(rows) {
-  const blockName = $('sc-block-name').value;
+  const blockName = $('sc-block-name').value.replace(/\s*\(.*\)$/, '');
   const body = rows
     .map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`)
     .join('');
@@ -155,7 +155,7 @@ function buildBlockTableHtml(rows) {
 }
 
 function buildBlockDivHtml(rows) {
-  const cls = $('sc-block-name').value.toLowerCase().replace(/\s+/g, '-');
+  const cls = $('sc-block-name').value.replace(/\s*\(.*\)$/, '').toLowerCase().replace(/\s+/g, '-');
   const inner = rows
     .map(([k, v]) => `  <div><div>${escapeHtml(k)}</div><div>${escapeHtml(v)}</div></div>`)
     .join('\n');
@@ -457,9 +457,7 @@ document.addEventListener('input', (event) => {
     updateEnvironmentUi();
   }
   if (target.id === 'sc-block-name') {
-    $('sc-ui-module').value = target.value === 'Faceted Listings'
-      ? '/blocks/site-search/ui.js'
-      : '/blocks/site-search/ui.js';
+    $('sc-ui-module').value = '/blocks/site-search/ui.js';
   }
   const row = target.closest('[data-idx]');
   if (row && target.dataset.field) {
@@ -563,15 +561,15 @@ async function loadSheetsFromDA() {
 }
 
 async function initDA() {
+  updateEnvironmentUi();
   const standalone = new URLSearchParams(window.location.search).get('standalone') === '1';
   if (window.self === window.top && !standalone) {
     const detected = detectDaOrgRepo();
     if (detected) {
-      window.location.replace(`https://da.live/edit#/${detected.org}/${detected.repo}/search`);
-      return;
+      $('sc-da-go').href = `https://da.live/edit#/${detected.org}/${detected.repo}/search`;
+      $('sc-da-prompt').showModal();
     }
   }
-  updateEnvironmentUi();
   try {
     // eslint-disable-next-line import/no-unresolved
     const mod = await import('https://da.live/nx/utils/sdk.js');
@@ -609,6 +607,10 @@ document.addEventListener('click', async (event) => {
       btn.disabled = false;
       btn.textContent = 'Save Sheets to DA';
     }
+    return;
+  }
+  if (event.target.id === 'sc-da-stay' || event.target.id === 'sc-da-stay-x') {
+    $('sc-da-prompt').close();
     return;
   }
   if (event.target.id === 'sc-picker-close') {
