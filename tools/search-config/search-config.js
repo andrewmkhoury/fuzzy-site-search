@@ -563,6 +563,14 @@ async function loadSheetsFromDA() {
 }
 
 async function initDA() {
+  const standalone = new URLSearchParams(window.location.search).get('standalone') === '1';
+  if (window.self === window.top && !standalone) {
+    const detected = detectDaOrgRepo();
+    if (detected) {
+      window.location.replace(`https://da.live/edit#/${detected.org}/${detected.repo}/search`);
+      return;
+    }
+  }
   updateEnvironmentUi();
   try {
     // eslint-disable-next-line import/no-unresolved
