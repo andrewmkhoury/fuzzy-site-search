@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  changedPathsSince,
   filterApplicableConfigs,
   isConfigApplicable,
   outputDirFromConfig,
@@ -45,4 +46,14 @@ test('empty changedPaths rebuilds all enabled configs', () => {
 test('outputDirFromConfig derives bundle directory cleanly', () => {
   assert.equal(outputDirFromConfig({ bundle: '/pagefind-machines/pagefind.js' }), 'pagefind-machines');
   assert.equal(outputDirFromConfig({}), 'pagefind');
+});
+
+test('changedPathsSince filters only entries newer than last index timestamp', () => {
+  const entries = [
+    { path: '/old', lastModified: '2026-12-01T00:00:00Z' },
+    { path: '/new-iso', lastModified: '2026-12-11T10:00:00Z' },
+    { path: '/new-epoch', lastModified: 1797020000 },
+  ];
+  const since = Math.floor(Date.parse('2026-12-10T00:00:00Z') / 1000);
+  assert.deepEqual(changedPathsSince(entries, since), ['/new-iso', '/new-epoch']);
 });

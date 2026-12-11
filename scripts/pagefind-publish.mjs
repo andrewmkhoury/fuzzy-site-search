@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 
 function list(value) {
   if (Array.isArray(value)) return value.map((v) => String(v).trim()).filter(Boolean);
@@ -53,6 +53,74 @@ export function outputDirFromConfig(config = {}) {
   const bundle = String(config.bundle || '/pagefind/pagefind.js').trim();
   const dir = bundle.replace(/^\/+/, '').replace(/\/[^/]+$/, '');
   return dir || 'pagefind';
+}
+
+function toEpochSec(value) {
+  if (value == null || value === '') return 0;
+  if (typeof value === 'number') return value > 1e12 ? Math.floor(value / 1000) : value;
+  const num = Number(value);
+  if (!Number.isNaN(num) && num > 0) return num > 1e12 ? Math.floor(num / 1000) : num;
+  const ms = Date.parse(String(value));
+  return Number.isNaN(ms) ? 0 : Math.floor(ms / 1000);
+}
+
+export function changedPathsSince(entries, sinceEpochSec = 0) {
+  if (!sinceEpochSec) return entries.map((e) => e.path).filter(Boolean);
+  return [...new Set(
+    entries
+      .filter((e) => toEpochSec(e.lastModified) > sinceEpochSec)
+      .map((e) => normalizePath(e.path)),
+  )];
+}
+
+function getLastIndexTimestamp() {
+  try {
+    const out = execFileSync(
+      'git',
+      ['log', '-1', '--format=%ct', '--', 'pagefind*'],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    ).trim();
+    return Number(out) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+async function fetchSiteChanges(site, sinceEpochSec) {
+  const token = process.env.PAGEFIND_SITE_TOKEN;
+  const headers = token
+    ? { authorization: `Bearer ${token}`, 'x-auth-token': token }
+    : undefined;
+  const entries = [];
+
+  try {
+    const sm = await fetch(new URL('/sitemap.xml', site), { headers });
+    if (sm.ok) {
+      const xml = await sm.text();
+      [...xml.matchAll(/<url>([\s\S]*?)<\/url>/gi)].forEach((m) => {
+        const loc = m[1].match(/<loc>\s*([^<]+?)\s*<\/loc>/i)?.[1];
+        const lastmod = m[1].match(/<lastmod>\s*([^<]+?)\s*<\/lastmod>/i)?.[1];
+        if (loc && lastmod) {
+          entries.push({ path: new URL(loc, site).pathname, lastModified: lastmod });
+        }
+      });
+    }
+  } catch { /* optional */ }
+
+  try {
+    const idx = await fetch(new URL('/query-index.json?limit=500', site), { headers });
+    if (idx.ok) {
+      const json = await idx.json();
+      (json?.data || []).forEach((row) => {
+        if (row.path && row.lastModified) {
+          entries.push({ path: row.path, lastModified: row.lastModified });
+        }
+      });
+    }
+  } catch { /* optional */ }
+
+  if (!entries.length) return null;
+  return changedPathsSince(entries, sinceEpochSec);
 }
 
 export async function loadSearchConfigs({ configFile = 'search-configs.json', site = '' } = {}) {
@@ -108,7 +176,27 @@ async function main() {
   const site = args.site || process.env.SITE_URL;
   if (!site) throw new Error('--site or SITE_URL is required');
 
-  const changedPaths = list(args.paths || args.path || process.env.CHANGED_PATHS || '');
+  const force = args.force === 'true' || process.env.FORCE_REBUILD === 'true';
+  let changedPaths = list(args.paths || args.path || process.env.CHANGED_PATHS || '');
+
+  if (!force && !changedPaths.length) {
+    const since = getLastIndexTimestamp();
+    if (since > 0) {
+      const detected = await fetchSiteChanges(site, since);
+      if (detected && !detected.length) {
+        console.log(JSON.stringify({
+          site,
+          since,
+          rebuilt: [],
+          skipped: true,
+          reason: 'No pages modified since last index commit',
+        }));
+        return;
+      }
+      if (detected?.length) changedPaths = detected;
+    }
+  }
+
   const configs = await loadSearchConfigs({
     configFile: args.configs || 'search-configs.json',
     site,

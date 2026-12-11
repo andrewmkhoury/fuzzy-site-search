@@ -13,6 +13,11 @@ on:
         description: Comma-separated changed paths (empty = rebuild all applicable configs)
         required: false
         default: ''
+      force:
+        description: Bypass last-modified pre-check and force rebuild
+        type: boolean
+        required: false
+        default: false
   schedule:
     - cron: '0 3 * * *'
 
@@ -40,6 +45,7 @@ jobs:
         env:
           SITE_URL: ${{ github.event.client_payload.site || inputs.site || vars.SITE_URL || format('https://main--{0}--{1}.aem.live', github.event.repository.name, github.repository_owner) }}
           CHANGED_PATHS: ${{ github.event.client_payload.paths || github.event.client_payload.path || inputs.paths }}
+          FORCE_REBUILD: ${{ github.event_name == 'repository_dispatch' && (github.event.client_payload.force || 'true') || inputs.force || 'false' }}
           PAGEFIND_SITE_TOKEN: ${{ secrets.PAGEFIND_SITE_TOKEN }}
         run: node scripts/pagefind-publish.mjs
 
