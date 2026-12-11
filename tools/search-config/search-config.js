@@ -77,15 +77,9 @@ function buildConfigRows() {
       .split(',').map((f) => f.trim()).filter(Boolean);
     const limit = Number($('sc-suggestion-limit').value) || 8;
     if (isFaceted) {
-      const auto = [];
-      if (sheet) {
-        auto.push({
-          name: 'sheet', url: sheet, group: 'Recommended', limit: 3,
-        });
-      }
-      auto.push({ name: 'fields', fields, limit });
+      if (sheet) rows.push(['suggestions-sheet', sheet]);
       rows.push(['suggestions', fields.join(',')]);
-      rows.push(['autocomplete', JSON.stringify(auto)]);
+      rows.push(['suggestion-limit', String(limit)]);
     } else {
       if (sheet) rows.push(['suggestion-sheet', sheet]);
       if (fields.length) rows.push(['suggestion-fields', fields.join(',')]);
@@ -98,7 +92,10 @@ function buildConfigRows() {
     const slots = $('sc-fragment-slots').value.trim();
     const rules = buildFeaturedRules();
     if (slots) rows.push([isFaceted ? 'allow-slots' : 'fragment-slots', slots]);
-    if (rules.length) rows.push([isFaceted ? 'featured' : 'fragment-rules', JSON.stringify(rules)]);
+    if (rules.length) {
+      if (isFaceted) rows.push(['featured-sheet', '/search-featured.json']);
+      else rows.push(['fragment-sheet', '/search-featured.json']);
+    }
   }
 
   if ($('sc-use-ui').checked) {
@@ -440,6 +437,24 @@ document.addEventListener('click', async (event) => {
   } else if (event.target.id === 'sc-copy-json') {
     await navigator.clipboard.writeText(buildSheetJson());
     setStatus('Copied search-suggestions.json.');
+  } else if (event.target.id === 'sc-download-featured') {
+    const data = state.fragmentRules
+      .filter((r) => r.terms.trim() && r.value.trim())
+      .map((r) => ({ terms: r.terms.trim(), [r.mode]: r.value.trim() }));
+    const payload = JSON.stringify({
+      total: data.length,
+      offset: 0,
+      limit: data.length,
+      ':type': 'sheet',
+      data,
+    }, null, 2);
+    const blob = new Blob([payload], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'search-featured.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setStatus('Downloaded search-featured.json.');
   } else if (event.target.id === 'sc-download-json') {
     const blob = new Blob([buildSheetJson()], { type: 'application/json' });
     const a = document.createElement('a');

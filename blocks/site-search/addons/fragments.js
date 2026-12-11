@@ -1,6 +1,28 @@
 import { loadFragment } from '../../fragment/fragment.js';
 import { sanitizeHtml } from '../ui.js';
 
+const sheetCache = new Map();
+
+async function loadSheetRules(url) {
+  if (!url) return [];
+  if (!sheetCache.has(url)) {
+    sheetCache.set(
+      url,
+      fetch(url)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((payload) => (Array.isArray(payload) ? payload : payload?.data || []))
+        .then((rows) => rows.map((row) => ({
+          ...row,
+          terms: typeof row.terms === 'string'
+            ? row.terms.split(',').map((t) => t.trim()).filter(Boolean)
+            : row.terms,
+        })))
+        .catch(() => []),
+    );
+  }
+  return sheetCache.get(url);
+}
+
 function rules(config) {
   try { return JSON.parse(config['fragment-rules'] || '[]'); } catch { return []; }
 }
@@ -20,7 +42,8 @@ export default {
       .map((slot) => slot.trim())
       .filter(Boolean);
     const normalized = query.toLocaleLowerCase();
-    const rule = rules(config).find((candidate) => (candidate.terms || [])
+    const sheetRules = await loadSheetRules(config['fragment-sheet']);
+    const rule = [...sheetRules, ...rules(config)].find((candidate) => (candidate.terms || [])
       .some((term) => normalized.includes(term.toLocaleLowerCase())));
     if (!rule) return;
 
