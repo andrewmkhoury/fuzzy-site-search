@@ -187,10 +187,17 @@ async function renderResults(block, config, filteredData, complete = true, incom
 
   if (augmented.length || searchResults.children.length) {
     searchResults.classList.remove('no-results');
-    augmented.forEach(({ document: result, matches }) => {
-      const li = renderResult(result, matches, headingTag);
-      searchResults.append(li);
-    });
+    if (typeof config.ui?.renderResults === 'function') {
+      config.ui.renderResults(searchResults, augmented, {
+        config, block, headingTag, complete, incomplete,
+      });
+    } else {
+      const renderItem = config.ui?.renderResult || renderResult;
+      augmented.forEach(({ document: result, matches }) => {
+        const li = renderItem(result, matches, headingTag);
+        searchResults.append(li);
+      });
+    }
     if (!complete || incomplete) {
       const status = document.createElement('li');
       status.textContent = incomplete
@@ -388,7 +395,7 @@ function searchBox(block, config) {
  * @param {Element} block Authored search block
  * @returns {Promise<void>}
  */
-export default async function decorate(block) {
+export default async function decorate(block, hooks = {}) {
   const sourceRow = [...block.children].find((row) => (
     row.firstElementChild?.textContent.trim().toLowerCase() !== 'search configuration'
     && row.querySelector('a[href]')
@@ -412,22 +419,30 @@ export default async function decorate(block) {
   });
   const placeholders = await fetchPlaceholders();
   const locale = document.documentElement.lang || 'en';
+  const uiModule = authoredConfig['ui-module']
+    ? await import(authoredConfig['ui-module']).catch(() => ({}))
+    : {};
   const searchConfig = {
     ...authoredConfig,
     source,
     locale,
     placeholders,
     addons: [],
+    ui: { ...uiModule, ...hooks },
     instanceId: Math.random().toString(36).slice(2),
     worker: null,
     requestId: 0,
   };
   searchConfig.addons = await loadAddons(searchConfig);
   block.innerHTML = '';
-  block.append(
-    searchBox(block, searchConfig),
-    searchResultsContainer(block),
-  );
+  if (typeof searchConfig.ui.renderShell === 'function') {
+    searchConfig.ui.renderShell(block, searchConfig);
+  } else {
+    block.append(
+      searchBox(block, searchConfig),
+      searchResultsContainer(block),
+    );
+  }
 
   if (searchParams.get('q')) {
     const input = block.querySelector('input');

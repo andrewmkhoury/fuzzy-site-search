@@ -80,9 +80,13 @@ Generates concise, deduplicated query suggestions from either an authored EDS JS
 | `suggestion-fields` | `title` | Optional; comma-separated fields for phrase clustering |
 | `suggestion-limit` | `8` | Optional; max suggestions returned |
 
-#### 4. Reference UI (`blocks/site-search/ui.js`)
+#### 4. Reference UI & drop-in customization (`blocks/site-search/ui.js`)
 
-`blocks/site-search/ui.js` is included as a clean, zero-dependency reference UI layer (`renderShell`, `renderResults`, `renderSuggestions`, `sanitizeHtml`, `highlight`) supporting Card/List view toggling, Load more pagination, and HTML-capable ARIA combobox suggestions. Customers can import or adapt it directly for custom `render` / UI overrides without touching the search worker or add-on loader.
+`blocks/site-search/ui.js` is included as a clean, zero-dependency reference UI layer (`renderShell`, `renderResults`, `renderSuggestions`, `sanitizeHtml`, `highlight`) supporting Card/List view toggling, Load more pagination, and HTML-capable ARIA combobox suggestions.
+
+To swap in a custom UI without modifying `site-search.js`, either:
+- Set `ui-module` in your `Site Search` block config (e.g. `/blocks/site-search/ui.js` or your own module exporting `renderShell`, `renderResults`, or `renderResult`), or
+- Pass hooks directly to `decorate(block, { renderResult, renderResults, renderShell })`.
 
 #### 5. Custom add-ons
 
