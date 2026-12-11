@@ -23,12 +23,42 @@ export function pageUrlsFromSitemap(xml, origin) {
 }
 
 async function get(url) {
-  const headers = process.env.PAGEFIND_SITE_TOKEN
-    ? { authorization: `Bearer ${process.env.PAGEFIND_SITE_TOKEN}` }
+  const token = process.env.PAGEFIND_SITE_TOKEN;
+  const headers = token
+    ? { authorization: `Bearer ${token}`, 'x-auth-token': token }
     : undefined;
   const response = await fetch(url, { redirect: 'follow', headers });
   if (!response.ok) throw new Error(`${response.status} ${url}`);
   return response;
+}
+
+const ASSET_EXT = /\.(?:pdf|json|css|js|png|jpe?g|gif|webp|svg|ico|woff2?|xml|txt)$/i;
+
+async function crawlLinksFromRoot(origin, maxPages = 500) {
+  const { host } = new URL(origin);
+  const visited = new Set();
+  const queue = [`${origin}/`];
+  while (queue.length && visited.size < maxPages) {
+    const url = queue.shift();
+    if (!visited.has(url)) {
+      visited.add(url);
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const html = await get(url).then((r) => r.text());
+        [...html.matchAll(/href=["']([^"'#]+)["']/gi)].forEach((m) => {
+          try {
+            const u = new URL(m[1], url);
+            u.hash = '';
+            u.search = '';
+            if (u.host === host && !ASSET_EXT.test(u.pathname) && !visited.has(u.href)) {
+              queue.push(u.href);
+            }
+          } catch { /* ignore invalid href */ }
+        });
+      } catch { /* skip broken link */ }
+    }
+  }
+  return [...visited];
 }
 
 export async function discoverPageUrls(sitemapUrl, origin) {
@@ -39,12 +69,19 @@ export async function discoverPageUrls(sitemapUrl, origin) {
     const url = queued.shift();
     if (!visited.has(url)) {
       visited.add(url);
-      // eslint-disable-next-line no-await-in-loop
-      const xml = await get(url).then((response) => response.text());
-      pageUrlsFromSitemap(xml, origin).forEach((candidate) => {
-        if (/\.xml$/i.test(new URL(candidate).pathname)) queued.push(candidate);
-        else pageUrls.push(candidate);
-      });
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const xml = await get(url).then((response) => response.text());
+        pageUrlsFromSitemap(xml, origin).forEach((candidate) => {
+          if (/\.xml$/i.test(new URL(candidate).pathname)) queued.push(candidate);
+          else pageUrls.push(candidate);
+        });
+      } catch (error) {
+        if (url === sitemapUrl && /^404\b/.test(error.message)) {
+          return crawlLinksFromRoot(origin);
+        }
+        throw error;
+      }
     }
   }
   return [...new Set(pageUrls)];
