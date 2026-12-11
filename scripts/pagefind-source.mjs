@@ -5,7 +5,8 @@ import { spawn } from 'node:child_process';
 
 export function resolvePublishedUrl(input) {
   const url = new URL(input);
-  if (url.protocol !== 'https:') throw new Error('Published site must use HTTPS');
+  const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+  if (url.protocol !== 'https:' && !isLocal) throw new Error('Published site must use HTTPS');
   url.pathname = '/';
   url.search = '';
   url.hash = '';
