@@ -31,7 +31,7 @@ const SEARCH_ICON = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0
  * Prefers an explicit selector; otherwise the first element in <main> whose
  * class looks like a block name (kebab-case) and has a matching module.
  * @param {Document} doc parsed search page
- * @param {string} blockSelector explicit selector, e.g. ".faceted-listings"
+ * @param {string} blockSelector explicit selector, e.g. ".site-search"
  * @returns {Element|null}
  */
 export function findSearchBlock(doc, blockSelector = '') {
@@ -67,6 +67,7 @@ async function mountSearchBlock(container, doc, blockSelector) {
   const el = findSearchBlock(doc, blockSelector);
   if (!el) throw new Error('No search block found on the search page');
   const clone = el.cloneNode(true);
+  clone.hidden = true;
   container.append(clone);
 
   let lastError;
@@ -79,6 +80,8 @@ async function mountSearchBlock(container, doc, blockSelector) {
       const decorate = mod.decorate || mod.default;
       if (typeof decorate === 'function') {
         await decorate(clone);
+        clone.hidden = false;
+        container.querySelector('.header-search-loading')?.remove();
         return;
       }
     } catch (error) {
@@ -124,7 +127,6 @@ function createOverlay(config) {
       const resp = await fetch(config.page);
       if (!resp.ok) throw new Error(`Search page returned ${resp.status}`);
       const doc = new DOMParser().parseFromString(await resp.text(), 'text/html');
-      content.textContent = '';
       await mountSearchBlock(content, doc, config.block);
     } catch (error) {
       content.innerHTML = `<p class="header-search-error" role="alert">Search could not be loaded.
@@ -152,7 +154,7 @@ export async function initHeaderSearch(nav, preset = {}) {
   const config = resolveConfig(preset);
   const { loadCSS } = await import('../../scripts/aem.js');
   await loadCSS(`${window.hlx.codeBasePath}/blocks/header-search/header-search.css`);
-  const target = nav.querySelector('.nav-tools') || nav;
+  const target = nav.querySelector('.nav-tools') || nav.querySelector('.nav-bar') || nav;
 
   const button = document.createElement('button');
   button.type = 'button';
