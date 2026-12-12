@@ -27,12 +27,13 @@ header nav .nav-search-label {
 }
 
 .header-search-overlay {
-  align-items: flex-start;
+  align-items: center;
+  box-sizing: border-box;
   display: flex;
   inset: 0;
   justify-content: center;
-  overflow-y: auto;
-  padding: clamp(16px, 5vh, 56px) 16px;
+  overflow: hidden;
+  padding: 20px;
   position: fixed;
   z-index: 100;
 }
@@ -51,13 +52,15 @@ header nav .nav-search-label {
   background: #fff;
   border-radius: 12px;
   box-shadow: 0 24px 60px rgb(17 24 39 / 30%);
-  max-height: calc(100dvh - 32px);
-  max-width: 860px;
-  min-height: min(440px, calc(100dvh - 32px));
+  box-sizing: border-box;
+  height: min(760px, calc(100dvh - 40px));
+  max-height: calc(100dvh - 40px);
+  max-width: 920px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 24px;
   position: relative;
-  width: min(860px, 100%);
+  width: min(920px, 100%);
   z-index: 1;
 }
 
