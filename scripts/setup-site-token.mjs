@@ -57,7 +57,17 @@ async function main() {
   });
   if (!id || !value) throw new Error('secrets.json did not return id and value');
 
-  await attachSecretId(baseUrl, 'preview', id, headers);
+  let updatedPreview = false;
+  try {
+    await requestJson(`${baseUrl}/access/preview.json`, { headers });
+    await attachSecretId(baseUrl, 'preview', id, headers);
+    updatedPreview = true;
+  } catch (error) {
+    if (!/^404\b/.test(error.message)) throw error;
+  }
+  if (!updatedPreview) {
+    await attachSecretId(baseUrl, 'site', id, headers);
+  }
   if (args.live === 'true') {
     await attachSecretId(baseUrl, 'live', id, headers);
   }
