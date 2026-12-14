@@ -88,8 +88,9 @@ function getLastIndexTimestamp() {
 
 async function fetchSiteChanges(site, sinceEpochSec) {
   const token = process.env.PAGEFIND_SITE_TOKEN;
+  const auth = token?.startsWith('hlx_') ? `token ${token}` : `Bearer ${token}`;
   const headers = token
-    ? { authorization: `Bearer ${token}`, 'x-auth-token': token }
+    ? { authorization: auth, 'x-auth-token': token }
     : undefined;
   const entries = [];
 

@@ -24,8 +24,9 @@ export function pageUrlsFromSitemap(xml, origin) {
 
 async function get(url) {
   const token = process.env.PAGEFIND_SITE_TOKEN;
+  const auth = token?.startsWith('hlx_') ? `token ${token}` : `Bearer ${token}`;
   const headers = token
-    ? { authorization: `Bearer ${token}`, 'x-auth-token': token }
+    ? { authorization: auth, 'x-auth-token': token }
     : undefined;
   const response = await fetch(url, { redirect: 'follow', headers });
   if (!response.ok) throw new Error(`${response.status} ${url}`);
