@@ -9,25 +9,25 @@ let daActions = null;
 const state = {
   suggestions: [
     {
-      terms: 'cnc, retrofit, mill',
-      suggestion: 'CNC Control Retrofit',
-      badge: 'Featured',
-      url: '/machines/cnc-control-retrofit',
-      navigate: false,
-      html: '<strong>CNC Control Retrofit</strong><small>Explore turnkey controller upgrades</small>',
+      terms: 'docs, documentation, guide, help',
+      suggestion: 'Documentation & Guides',
+      badge: 'Guide',
+      url: '/docs',
+      navigate: true,
+      html: '<strong>Documentation &amp; Guides</strong><small>Browse setup guides and references</small>',
     },
     {
-      terms: 'support, help, contact',
-      suggestion: 'MachMotion Support',
-      badge: 'Guide',
-      url: '/support',
-      navigate: true,
-      html: '<strong>MachMotion Support</strong><small>Documentation, manuals &amp; service</small>',
+      terms: 'contact, support, sales',
+      suggestion: 'Contact Us',
+      badge: 'Featured',
+      url: '/contact',
+      navigate: false,
+      html: '<strong>Contact Us</strong><small>Get in touch with our team</small>',
     },
   ],
   fragmentRules: [
-    { terms: 'cnc, retrofit', mode: 'html', value: '<h3>Need a Custom CNC Retrofit?</h3><p>Compare packages or <a href="/contact">request a quote</a>.</p>' },
-    { terms: 'router', mode: 'fragment', value: '/fragments/router-promo' },
+    { terms: 'promo, featured', mode: 'html', value: '<h3>Featured Resource</h3><p>Learn more or <a href="/contact">get in touch</a>.</p>' },
+    { terms: 'guide', mode: 'fragment', value: '/fragments/promo' },
   ],
 };
 
