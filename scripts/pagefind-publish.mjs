@@ -184,17 +184,19 @@ async function main() {
     const since = getLastIndexTimestamp();
     if (since > 0) {
       const detected = await fetchSiteChanges(site, since);
-      if (detected && !detected.length) {
+      if (detected === null || !detected.length) {
         console.log(JSON.stringify({
           site,
           since,
           rebuilt: [],
           skipped: true,
-          reason: 'No pages modified since last index commit',
+          reason: detected === null
+            ? 'No sitemap/query-index timestamps found; skipping scheduled rebuild (use --force to rebuild)'
+            : 'No pages modified since last index commit',
         }));
         return;
       }
-      if (detected?.length) changedPaths = detected;
+      changedPaths = detected;
     }
   }
 
